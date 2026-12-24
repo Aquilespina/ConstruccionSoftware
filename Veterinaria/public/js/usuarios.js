@@ -25,37 +25,9 @@ class UserManager {
         this.cargar();
     }
 
-    // Algunos hostings bloquean PUT y PATCH: se envían como POST con _method
-    async pedir(url, datos = null, metodo = 'GET') {
-        const opciones = {
-            headers: {
-                Accept: 'application/json',
-                'X-Requested-With': 'XMLHttpRequest',
-                'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').content,
-            },
-        };
-        if (datos) {
-            if (metodo !== 'POST') datos.set('_method', metodo);
-            opciones.method = 'POST';
-            opciones.body = datos;
-        }
-
-        const respuesta = await fetch(url, opciones);
-        if (respuesta.status === 401 || respuesta.status === 419) {
-            throw new Error('Tu sesión terminó. Recarga la página e inicia sesión de nuevo.');
-        }
-        const json = await respuesta.json().catch(() => ({}));
-        if (!respuesta.ok) {
-            throw new Error(json.errors
-                ? Object.values(json.errors).flat().join(' ')
-                : 'No se pudo completar la operación.');
-        }
-        return json;
-    }
-
     async cargar() {
         try {
-            this.usuarios = await this.pedir(this.urlBase);
+            this.usuarios = await window.panelApi.pedir(this.urlBase);
             this.pintar();
         } catch (error) {
             this.tbody.innerHTML = '<tr><td colspan="6" style="text-align: center;">No se pudieron cargar los usuarios</td></tr>';
@@ -69,7 +41,7 @@ class UserManager {
             return;
         }
 
-        const e = UserManager.escapar;
+        const e = window.panelApi.escapar;
         this.tbody.innerHTML = this.usuarios.map((u) => {
             const activo = u.estado === 'activo';
             const id = Number(u.id_usuario);
@@ -132,8 +104,8 @@ class UserManager {
         try {
             const datos = new FormData(this.form);
             const json = this.editandoId
-                ? await this.pedir(`${this.urlBase}/${this.editandoId}`, datos, 'PUT')
-                : await this.pedir(this.urlBase, datos, 'POST');
+                ? await window.panelApi.pedir(`${this.urlBase}/${this.editandoId}`, datos, 'PUT')
+                : await window.panelApi.pedir(this.urlBase, datos, 'POST');
             this.cerrarFormulario();
             this.mostrarMensaje(json.message, 'success');
             await this.cargar();
@@ -154,7 +126,7 @@ class UserManager {
         try {
             const datos = new FormData();
             datos.set('estado', estado);
-            const json = await this.pedir(`${this.urlBase}/${usuario.id_usuario}/estado`, datos, 'PATCH');
+            const json = await window.panelApi.pedir(`${this.urlBase}/${usuario.id_usuario}/estado`, datos, 'PATCH');
             this.mostrarMensaje(json.message, 'success');
             await this.cargar();
         } catch (error) {
@@ -164,19 +136,7 @@ class UserManager {
     }
 
     mostrarMensaje(mensaje, tipo) {
-        const contenedor = document.getElementById('messageContainer');
-        const alerta = document.createElement('div');
-        alerta.className = `alert ${tipo === 'success' ? 'alert-success' : 'alert-error'}`;
-        alerta.setAttribute('role', 'alert');
-        alerta.textContent = mensaje;
-        contenedor.replaceChildren(alerta);
-        alerta.scrollIntoView({ behavior: 'smooth', block: 'center' });
-        setTimeout(() => alerta.remove(), 8000);
-    }
-
-    static escapar(texto) {
-        const mapa = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
-        return String(texto ?? '').replace(/[&<>"']/g, (c) => mapa[c]);
+        window.panelApi.mensaje(document.getElementById('messageContainer'), mensaje, tipo);
     }
 
     iniciales(nombre) {

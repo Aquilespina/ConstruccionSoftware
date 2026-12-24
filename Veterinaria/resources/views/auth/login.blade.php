@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>Ingresar | Clínica Veterinaria</title>
+  <title>Ingresar | {{ $clinica['nombre'] }}</title>
 
   <!-- Fuente + Tailwind (CDN para prototipo; en prod compila con Vite) -->
   <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -64,7 +64,7 @@
             </svg>
           </span>
           <div>
-            <h1 class="text-2xl font-bold tracking-tight">Clínica Veterinaria</h1>
+            <h1 class="text-2xl font-bold tracking-tight">{{ $clinica['nombre'] }}</h1>
             <p class="text-white/90 text-sm -mt-0.5">Cuidamos a tus mejores amigos</p>
           </div>
         </header>

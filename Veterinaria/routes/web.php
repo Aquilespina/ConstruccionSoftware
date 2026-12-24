@@ -14,6 +14,8 @@ Route::get('/', function () {
 Route::get('/login', [LoginController::class, 'showLoginForm'])->name('login');
 Route::post('/login', [LoginController::class, 'login'])->name('login.post');
 Route::post('/logout', [LoginController::class, 'logout'])->name('logout');
+// Recargar o abrir /logout a mano no debe mostrar un error
+Route::get('/logout', fn () => redirect()->route('login'));
 
 // Healthcheck simple (no toca la base de datos)
 Route::get('/health', function () {
@@ -78,6 +80,9 @@ Route::get('/setup/{token}', function (string $token) {
 // Dashboards por rol
 Route::middleware(['auth', 'role:administrador'])->group(function () {
     Route::get('/admin', [\App\Http\Controllers\Admin\AdminController::class, 'index'])->name('admin.home');
+    Route::prefix('admin')->name('admin.')->group(function () {
+        require __DIR__.'/admin/index.php';
+    });
     Route::prefix('usuarios')->name('usuarios.')->group(function () {
         require __DIR__.'/usuarios/index.php';
     });

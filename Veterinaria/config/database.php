@@ -56,6 +56,8 @@ return [
             'collation' => env('DB_COLLATION', 'utf8mb4_unicode_ci'),
             'prefix' => '',
             'prefix_indexes' => true,
+            // Igual que APP_TIMEZONE: MySQL convierte los timestamp y las fechas ya guardadas siguen siendo correctas
+            'timezone' => env('DB_TIMEZONE', '-06:00'),
             'strict' => true,
             'engine' => null,
             'options' => extension_loaded('pdo_mysql') ? array_filter([

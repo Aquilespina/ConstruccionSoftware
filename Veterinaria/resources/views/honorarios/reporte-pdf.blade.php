@@ -96,7 +96,7 @@
     <tr>
         <td>
             <div class="header-title">Reporte General de Honorarios</div>
-            <div class="header-meta">Clinica Veterinaria &nbsp;&middot;&nbsp; Generado el {{ date('d/m/Y') }} a las {{ date('H:i') }}</div>
+            <div class="header-meta">{{ $clinica['nombre'] }} &nbsp;&middot;&nbsp; Generado el {{ date('d/m/Y') }} a las {{ date('H:i') }}</div>
         </td>
         <td width="160" style="text-align:right; vertical-align:top;">
             <div class="header-periodo">{{ $periodoTexto }}</div>
@@ -303,7 +303,7 @@
 
 <div class="pdf-footer">
     Reporte generado automaticamente el {{ date('d/m/Y') }} a las {{ date('H:i') }}
-    &nbsp;&middot;&nbsp; Clinica Veterinaria — Sistema de Gestion de Honorarios
+    &nbsp;&middot;&nbsp; {{ $clinica['nombre'] }} — Sistema de Gestion de Honorarios
 </div>
 
 </body>

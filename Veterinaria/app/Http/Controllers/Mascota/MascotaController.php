@@ -6,7 +6,9 @@ use App\Http\Controllers\Controller;
 use App\Models\Mascota\Mascota;
 use App\Support\SimpleXlsxExporter;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\Rule;
 
@@ -78,7 +80,7 @@ class MascotaController extends Controller
 
     public function buscar(Request $request)
     {
-        $columns = DB::select('SHOW COLUMNS FROM mascota');
+        $columns = $this->columnasMascota();
         $columnNames = array_column($columns, 'Field');
 
         $query = Mascota::with('propietario');
@@ -156,7 +158,7 @@ class MascotaController extends Controller
                 $this->mensajesValidacionMascota()
             )->validate();
 
-            $columns = DB::select('SHOW COLUMNS FROM mascota');
+            $columns = $this->columnasMascota();
             $columnNames = array_column($columns, 'Field');
             $columnTypes = [];
             foreach ($columns as $column) {
@@ -200,7 +202,11 @@ class MascotaController extends Controller
                 $data['id_propietario'] = $validated['id_propietario'];
             }
 
-            $id = DB::table('mascota')->insertGetId($data);
+            if (in_array('registrado_por', $columnNames)) {
+                $data['registrado_por'] = Auth::id();
+            }
+
+            $id = DB::table('mascota')->insertGetId($data, 'id_mascota');
             $mascota = DB::table('mascota')->where('id_mascota', $id)->first();
 
             return response()->json([
@@ -283,7 +289,7 @@ class MascotaController extends Controller
                 $this->mensajesValidacionMascota()
             )->validate();
 
-            $columns = DB::select('SHOW COLUMNS FROM mascota');
+            $columns = $this->columnasMascota();
             $columnNames = array_column($columns, 'Field');
             $columnTypes = [];
             foreach ($columns as $column) {
@@ -355,6 +361,16 @@ class MascotaController extends Controller
         try {
             $mascota = Mascota::findOrFail($id);
 
+            // Borrarla dejaría huérfano su historial clínico y de cobros
+            foreach (['cita', 'receta', 'hospitalizacion', 'honorario'] as $tabla) {
+                if (DB::table($tabla)->where('id_mascota', $mascota->id_mascota)->exists()) {
+                    return response()->json([
+                        'success' => false,
+                        'message' => 'Esta mascota tiene historial y no se puede eliminar. Edítala y márcala como inactiva.',
+                    ], 409);
+                }
+            }
+
             DB::transaction(function () use ($mascota) {
                 $mascota->delete();
             });
@@ -398,7 +414,7 @@ class MascotaController extends Controller
             }
 
             if ($estado !== '') {
-                $columns = DB::select('SHOW COLUMNS FROM mascota');
+                $columns = $this->columnasMascota();
                 $columnNames = array_column($columns, 'Field');
                 $statusColumn = in_array('estado', $columnNames)
                     ? 'estado'
@@ -471,6 +487,14 @@ class MascotaController extends Controller
                 'error' => $e->getMessage(),
             ], 500);
         }
+    }
+
+    private function columnasMascota(): array
+    {
+        return array_map(
+            fn (array $columna) => (object) ['Field' => $columna['name'], 'Type' => $columna['type']],
+            Schema::getColumns('mascota')
+        );
     }
 
     private function reglasMascota(): array

@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\Cita\Cita;
 use App\Models\Mascota\Mascota;
 use App\Models\Profesional;
+use App\Support\Clinica;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Validator;
@@ -66,6 +67,7 @@ class CitaController extends Controller
             }
 
             $data = $this->normalizarDatosCita($validator->validated());
+            $this->validarHorarioDeAtencion($data);
             $this->validarConflictoHorario($data);
 
             $cita = Cita::create($data);
@@ -140,6 +142,10 @@ class CitaController extends Controller
             }
 
             $data = $this->normalizarDatosCita($validator->validated());
+            // Cerrar o corregir una cita antigua no debe fallar por el horario actual
+            if ($cita->fecha->format('Y-m-d') !== $data['fecha'] || (string) $cita->horario !== $data['horario']) {
+                $this->validarHorarioDeAtencion($data);
+            }
             $this->validarConflictoHorario($data, (int) $id);
 
             $cita->update($data);
@@ -302,6 +308,17 @@ class CitaController extends Controller
         return $data;
     }
 
+    private function validarHorarioDeAtencion(array $data): void
+    {
+        if ($data['estado'] === 'Cancelada' || $data['tipo_cita'] === 'Urgencia') {
+            return;
+        }
+
+        if ($motivo = Clinica::motivoFueraDeHorario($data['fecha'], $data['horario'])) {
+            throw new \InvalidArgumentException($motivo);
+        }
+    }
+
     private function validarConflictoHorario(array $data, ?int $excluirId = null): void
     {
         if (($data['estado'] ?? '') === 'Cancelada') {
@@ -310,14 +327,19 @@ class CitaController extends Controller
 
         $query = Cita::where('rfc_profesional', $data['rfc_profesional'])
             ->whereDate('fecha', $data['fecha'])
-            ->where('horario', $data['horario'])
             ->where('estado', '!=', 'Cancelada');
 
         if ($excluirId) {
             $query->where('id_cita', '!=', $excluirId);
         }
 
-        if ($query->exists()) {
+        // Con duración configurada también cuentan las citas que se solapan
+        $duracion = max(1, (int) Clinica::datos()['duracion_cita']);
+        $inicio = Carbon::parse($data['horario']);
+        $ocupado = $query->pluck('horario')
+            ->contains(fn ($hora) => abs($inicio->diffInMinutes(Carbon::parse($hora))) < $duracion);
+
+        if ($ocupado) {
             throw new \InvalidArgumentException(
                 'El profesional ya tiene una cita programada en esa fecha y hora.'
             );

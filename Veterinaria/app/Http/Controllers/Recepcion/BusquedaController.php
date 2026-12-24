@@ -77,10 +77,10 @@ class BusquedaController extends Controller
                 ->where(function ($b) use ($like) {
                     $b->where('m.nombre',        'LIKE', $like)
                       ->orWhere('p.nombre',       'LIKE', $like)
-                      ->orWhere('c.motivo',        'LIKE', $like)
+                      ->orWhere('c.tipo_servicio', 'LIKE', $like)
                       ->orWhere('c.observaciones', 'LIKE', $like);
                 })
-                ->select('c.fecha', 'c.estado', 'c.motivo', 'm.nombre as mascota', 'p.nombre as propietario')
+                ->select('c.fecha', 'c.estado', 'c.tipo_cita', 'c.tipo_servicio', 'm.nombre as mascota', 'p.nombre as propietario')
                 ->orderBy('c.fecha', 'desc')
                 ->limit(3)->get();
 
@@ -90,7 +90,7 @@ class BusquedaController extends Controller
                     'color'  => '#f59e0b',
                     'items'  => $items->map(fn($c) => [
                         'titulo'    => $c->mascota . ' — ' . Carbon::parse($c->fecha)->format('d/m/Y'),
-                        'subtitulo' => ($c->motivo ?? 'Sin motivo') . ' · ' . $c->estado,
+                        'subtitulo' => ($c->tipo_servicio ?: $c->tipo_cita ?: 'Cita') . ' · ' . $c->estado,
                         'url'       => route('citas.index'),
                     ])->values(),
                 ];

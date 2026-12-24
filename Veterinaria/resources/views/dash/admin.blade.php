@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Panel Administrativo - VetClinic</title>
+  <title>Panel Administrativo - {{ $clinica['nombre'] }}</title>
   <meta name="csrf-token" content="{{ csrf_token() }}">
   <link rel="stylesheet" href="{{ asset('css/admin.css') }}?v={{ filemtime(public_path('css/admin.css')) }}">
 </head>
@@ -14,7 +14,7 @@
       <div class="sidebar-header">
         <div class="logo">⚙️</div>
         <div class="sidebar-header-text">
-          <div class="brand-name">VetClinic</div>
+          <div class="brand-name">{{ $clinica['nombre'] }}</div>
           <div class="brand-subtitle">Panel Administrativo</div>
         </div>
       </div>
@@ -28,9 +28,12 @@
           <span class="nav-icon">👥</span>
           <span class="nav-label">Gestión de Usuarios</span>
         </button>
+        <button class="nav-item" data-target="mascotas">
+          <span class="nav-icon">🐾</span>
+          <span class="nav-label">Gestión de Mascotas</span>
+        </button>
         @foreach ([
           ['propietarios.index', '🧑', 'Propietarios'],
-          ['mascotas.index', '🐾', 'Mascotas'],
           ['profesionales.index', '🩺', 'Profesionales'],
           ['citas.index', '📅', 'Citas'],
           ['recepcion.expedientes', '📋', 'Historial Médico'],
@@ -94,7 +97,8 @@
             <svg class="search-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
               <path d="M21 21L16.514 16.506L21 21ZM19 10.5C19 15.194 15.194 19 10.5 19C5.806 19 2 15.194 2 10.5C2 5.806 5.806 2 10.5 2C15.194 2 19 5.806 19 10.5Z" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
             </svg>
-            <input type="text" class="search-input" placeholder="Buscar...">
+            <input type="search" id="panelBuscar" class="search-input" placeholder="Buscar mascotas, citas..." autocomplete="off" aria-label="Buscar">
+            <div id="panelResultados" class="resultados" hidden></div>
           </div>
 
           <div class="user-profile">
@@ -210,7 +214,16 @@
                     </div>
                   </a>
                 @endif
-                @if (! $alertas['honorarios'] && ! $alertas['citasAtrasadas'] && ! $alertas['hospitalizados'])
+                @if ($alertas['stockBajo'] > 0)
+                  <button type="button" class="alert-item" data-abrir="inventario">
+                    <span class="alert-icon">📦</span>
+                    <span class="alert-content">
+                      <span class="alert-title">Productos con stock bajo: {{ $alertas['stockBajo'] }}</span>
+                      <span class="alert-description">Están en su stock mínimo o por debajo</span>
+                    </span>
+                  </button>
+                @endif
+                @if (! $alertas['stockBajo'] && ! $alertas['honorarios'] && ! $alertas['citasAtrasadas'] && ! $alertas['hospitalizados'])
                   <div class="empty-state">No hay pendientes</div>
                 @endif
               </div>
@@ -238,276 +251,19 @@
     @include('usuarios.index')
 </section>
 
-        <!-- Finanzas Module -->
-        <section id="mod-finanzas" class="module">
-          <div class="module-header">
-            <h2 class="module-title">Finanzas</h2>
-            <div class="module-actions">
-              <button class="btn-primary">Nueva Transacción</button>
-              <button class="btn-secondary">Exportar Reporte</button>
-            </div>
-          </div>
-          
-          <div class="stats-grid" style="margin-bottom: 24px;">
-            <div class="stat-card">
-              <div class="stat-header">
-                <h3 class="stat-title">Ingresos del Mes</h3>
-                <div class="stat-icon icon-green">💰</div>
-              </div>
-              <div class="stat-value">$24,580</div>
-            </div>
-            <div class="stat-card">
-              <div class="stat-header">
-                <h3 class="stat-title">Gastos del Mes</h3>
-                <div class="stat-icon icon-red">💸</div>
-              </div>
-              <div class="stat-value">$8,420</div>
-            </div>
-            <div class="stat-card">
-              <div class="stat-header">
-                <h3 class="stat-title">Balance Neto</h3>
-                <div class="stat-icon icon-blue">📊</div>
-              </div>
-              <div class="stat-value">$16,160</div>
-            </div>
-          </div>
-          
-          <div class="table-container">
-            <table class="data-table">
-              <thead>
-                <tr>
-                  <th>Fecha</th>
-                  <th>Descripción</th>
-                  <th>Categoría</th>
-                  <th>Monto</th>
-                  <th>Tipo</th>
-                  <th>Acciones</th>
-                </tr>
-              </thead>
-              <tbody>
-                <tr>
-                  <td>15 Nov 2023</td>
-                  <td>Consulta Dra. Laura Méndez</td>
-                  <td>Consultas</td>
-                  <td>$150</td>
-                  <td><span class="status-badge status-active">Ingreso</span></td>
-                  <td>
-                    <button class="btn-outline" style="padding: 4px 8px; font-size: 12px;">Ver</button>
-                  </td>
-                </tr>
-                <tr>
-                  <td>14 Nov 2023</td>
-                  <td>Compra de medicamentos</td>
-                  <td>Inventario</td>
-                  <td>$420</td>
-                  <td><span class="status-badge status-inactive">Gasto</span></td>
-                  <td>
-                    <button class="btn-outline" style="padding: 4px 8px; font-size: 12px;">Ver</button>
-                  </td>
-                </tr>
-                <tr>
-                  <td>12 Nov 2023</td>
-                  <td>Cirugía Dr. Roberto García</td>
-                  <td>Procedimientos</td>
-                  <td>$850</td>
-                  <td><span class="status-badge status-active">Ingreso</span></td>
-                  <td>
-                    <button class="btn-outline" style="padding: 4px 8px; font-size: 12px;">Ver</button>
-                  </td>
-                </tr>
-              </tbody>
-            </table>
-          </div>
-        </section>
-
-        <!-- Inventario Module -->
-        <section id="mod-inventario" class="module">
-          <div class="module-header">
-            <h2 class="module-title">Gestión de Inventario</h2>
-            <div class="module-actions">
-              <button class="btn-primary">Nuevo Producto</button>
-              <button class="btn-secondary">Realizar Pedido</button>
-            </div>
-          </div>
-          
-          <div class="table-container">
-            <table class="data-table">
-              <thead>
-                <tr>
-                  <th>Producto</th>
-                  <th>Categoría</th>
-                  <th>Stock Actual</th>
-                  <th>Stock Mínimo</th>
-                  <th>Precio Unitario</th>
-                  <th>Estado</th>
-                  <th>Acciones</th>
-                </tr>
-              </thead>
-              <tbody>
-                <tr>
-                  <td>Antibiótico X - 500mg</td>
-                  <td>Medicamentos</td>
-                  <td>15</td>
-                  <td>20</td>
-                  <td>$25</td>
-                  <td><span class="status-badge status-inactive">Bajo Stock</span></td>
-                  <td>
-                    <button class="btn-outline" style="padding: 4px 8px; font-size: 12px;">Editar</button>
-                    <button class="btn-secondary" style="padding: 4px 8px; font-size: 12px;">Pedir</button>
-                  </td>
-                </tr>
-                <tr>
-                  <td>Vacuna Triple Felina</td>
-                  <td>Vacunas</td>
-                  <td>42</td>
-                  <td>15</td>
-                  <td>$35</td>
-                  <td><span class="status-badge status-active">Disponible</span></td>
-                  <td>
-                    <button class="btn-outline" style="padding: 4px 8px; font-size: 12px;">Editar</button>
-                    <button class="btn-secondary" style="padding: 4px 8px; font-size: 12px;">Pedir</button>
-                  </td>
-                </tr>
-                <tr>
-                  <td>Alimento Premium para Perros</td>
-                  <td>Alimentos</td>
-                  <td>28</td>
-                  <td>10</td>
-                  <td>$45</td>
-                  <td><span class="status-badge status-active">Disponible</span></td>
-                  <td>
-                    <button class="btn-outline" style="padding: 4px 8px; font-size: 12px;">Editar</button>
-                    <button class="btn-secondary" style="padding: 4px 8px; font-size: 12px;">Pedir</button>
-                  </td>
-                </tr>
-              </tbody>
-            </table>
-          </div>
-        </section>
-
-        <!-- Configuración Module -->
-        <section id="mod-configuracion" class="module">
-          <div class="module-header">
-            <h2 class="module-title">Configuración del Sistema</h2>
-          </div>
-          
-          <div class="form-section">
-            <h3 class="form-section-title">Configuración General</h3>
-            <div class="form-row">
-              <div class="form-group">
-                <label>Nombre de la Clínica</label>
-                <input type="text" value="VetClinic">
-              </div>
-              <div class="form-group">
-                <label>Teléfono de Contacto</label>
-                <input type="text" value="+1 234 567 890">
-              </div>
-            </div>
-            <div class="form-row">
-              <div class="form-group">
-                <label>Email de Contacto</label>
-                <input type="email" value="info@vetclinic.com">
-              </div>
-              <div class="form-group">
-                <label>Dirección</label>
-                <input type="text" value="Av. Principal #123">
-              </div>
-            </div>
-          </div>
-          
-          <div class="form-section">
-            <h3 class="form-section-title">Configuración de Horarios</h3>
-            <div class="form-row">
-              <div class="form-group">
-                <label>Horario de Apertura</label>
-                <input type="time" value="08:00">
-              </div>
-              <div class="form-group">
-                <label>Horario de Cierre</label>
-                <input type="time" value="18:00">
-              </div>
-            </div>
-            <div class="form-row">
-              <div class="form-group">
-                <label>Duración de Consultas (minutos)</label>
-                <input type="number" value="30">
-              </div>
-              <div class="form-group">
-                <label>Días de Trabajo</label>
-                <select multiple style="height: 120px;">
-                  <option selected>Lunes</option>
-                  <option selected>Martes</option>
-                  <option selected>Miércoles</option>
-                  <option selected>Jueves</option>
-                  <option selected>Viernes</option>
-                  <option>Sábado</option>
-                  <option>Domingo</option>
-                </select>
-              </div>
-            </div>
-          </div>
-          
-          <div class="form-actions">
-            <button class="btn-primary">Guardar Cambios</button>
-            <button class="btn-outline">Restablecer</button>
-          </div>
-        </section>
-
-        <!-- Reportes Module -->
-        <section id="mod-reportes" class="module">
-          <div class="module-header">
-            <h2 class="module-title">Reportes del Sistema</h2>
-            <div class="module-actions">
-              <button class="btn-primary">Generar Reporte Personalizado</button>
-            </div>
-          </div>
-          
-          <div class="reports-container">
-            <div class="reports-grid">
-              <div class="report-card">
-                <h3>Reporte de Consultas</h3>
-                <p>Genera un reporte detallado de consultas realizadas en un período específico</p>
-                <button class="btn-outline">Generar</button>
-              </div>
-              
-              <div class="report-card">
-                <h3>Reporte Financiero</h3>
-                <p>Resumen de ingresos, gastos y balances por período seleccionado</p>
-                <button class="btn-outline">Generar</button>
-              </div>
-              
-              <div class="report-card">
-                <h3>Reporte de Inventario</h3>
-                <p>Estado actual del inventario y productos con stock bajo</p>
-                <button class="btn-outline">Generar</button>
-              </div>
-              
-              <div class="report-card">
-                <h3>Reporte de Usuarios</h3>
-                <p>Estadísticas de usuarios registrados y actividad en el sistema</p>
-                <button class="btn-outline">Generar</button>
-              </div>
-              
-              <div class="report-card">
-                <h3>Reporte de Médicos</h3>
-                <p>Rendimiento y actividad de los médicos del sistema</p>
-                <button class="btn-outline">Generar</button>
-              </div>
-              
-              <div class="report-card">
-                <h3>Reporte de Procedimientos</h3>
-                <p>Listado y estadísticas de procedimientos realizados</p>
-                <button class="btn-outline">Generar</button>
-              </div>
-            </div>
-          </div>
-        </section>
+@include('admin.mascotas')
+@include('admin.finanzas')
+@include('admin.inventario')
+@include('admin.configuracion')
+@include('admin.reportes')
       </div>
     </main>
   </div>
 
 <script src="{{ asset('js/admin.js') }}?v={{ filemtime(public_path('js/admin.js')) }}"></script>
 
+<script src="{{ asset('js/panel-api.js') }}?v={{ filemtime(public_path('js/panel-api.js')) }}"></script>
 <script src="{{ asset('js/usuarios.js') }}?v={{ filemtime(public_path('js/usuarios.js')) }}"></script>
+<script src="{{ asset('js/panel.js') }}?v={{ filemtime(public_path('js/panel.js')) }}"></script>
 </body>
 </html>
