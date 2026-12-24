@@ -4,10 +4,9 @@
             <h2 class="module-title">Gestión de Inventario</h2>
             <div class="module-actions">
               <button type="button" class="btn-primary" id="nuevoProducto">Nuevo Producto</button>
-              <a class="btn-outline" data-reporte="inventario" href="#">Exportar</a>
+              <a class="btn-secondary" data-reporte="inventario" href="#">Exportar</a>
             </div>
           </div>
-          <div class="mensajes"></div>
           <form id="productoForm" class="form-section" hidden>
             <h3 class="form-section-title" id="productoTitulo">Nuevo Producto</h3>
             <div class="form-row">
@@ -27,20 +26,20 @@
             </div>
             <div class="form-actions">
               <button type="submit" class="btn-primary">Guardar</button>
-              <button type="button" class="btn-outline" data-ocultar="productoForm">Cancelar</button>
+              <button type="button" class="btn-secondary" data-ocultar="productoForm">Cancelar</button>
             </div>
           </form>
           <form id="stockForm" class="form-section" hidden>
             <h3 class="form-section-title" id="stockTitulo">Ajustar stock</h3>
             <div class="form-row">
               <div class="form-group"><label for="stockTipo">Movimiento *</label>
-                <select id="stockTipo" class="form-control"><option value="1">Entrada</option><option value="-1">Salida</option></select></div>
+                <select id="stockTipo" name="tipo" class="form-control"><option value="1">Entrada</option><option value="-1">Salida</option></select></div>
               <div class="form-group"><label for="stockCantidad">Cantidad *</label>
-                <input type="number" id="stockCantidad" class="form-control" min="1" step="1" required></div>
+                <input type="number" id="stockCantidad" name="cantidad" class="form-control" min="1" step="1" required></div>
             </div>
             <div class="form-actions">
               <button type="submit" class="btn-primary">Guardar</button>
-              <button type="button" class="btn-outline" data-ocultar="stockForm">Cancelar</button>
+              <button type="button" class="btn-secondary" data-ocultar="stockForm">Cancelar</button>
             </div>
           </form>
           <div class="table-container">

@@ -140,19 +140,6 @@
     .pagos-table tr:hover td { background: #f8fafc; }
 
     /* ── Badges ── */
-    .badge {
-        display: inline-flex;
-        align-items: center;
-        gap: 4px;
-        padding: 3px 10px;
-        border-radius: 999px;
-        font-size: 12px;
-        font-weight: 600;
-    }
-    .badge-pendiente { background: #fef9c3; color: #854d0e; }
-    .badge-parcial   { background: #dbeafe; color: #1e40af; }
-    .badge-pagado    { background: #dcfce7; color: #166534; }
-    .badge-method    { background: #f1f5f9; color: #475569; }
 
     /* ── Estado vacío ── */
     .empty-pagos { padding: 24px; text-align: center; color: #94a3b8; font-size: 14px; }
@@ -198,7 +185,7 @@
                 &larr; Volver
             </a>
             @if($honorario->estado !== 'Pagado')
-                <button class="btn-outline btn-small"
+                <button class="btn-secondary btn-small"
                         onclick="editarHonorario({{ $honorario->id_honorario }})">
                     Editar
                 </button>
@@ -208,7 +195,7 @@
                 </button>
             @endif
             <a href="{{ route('honorarios.honorarios.pdf', $honorario->id_honorario) }}"
-               class="btn-outline btn-small" target="_blank">
+               class="btn-secondary btn-small" target="_blank">
                 Descargar PDF
             </a>
         </div>
@@ -313,7 +300,7 @@
                 <div class="info-row">
                     <span class="ir-label">Estado</span>
                     <span class="ir-value">
-                        <span class="badge badge-{{ strtolower($honorario->estado) }}">
+                        <span class="status-badge status-{{ strtolower($honorario->estado) }}">
                             {{ $honorario->estado }}
                         </span>
                     </span>
@@ -368,7 +355,7 @@
                         @endif
                     </td>
                     <td class="td-center">
-                        <span class="badge badge-{{ strtolower($detalle->estado_pago) }}">
+                        <span class="status-badge status-{{ strtolower($detalle->estado_pago) }}">
                             {{ $detalle->estado_pago }}
                         </span>
                         @if($detalle->fecha_pago)
@@ -433,7 +420,7 @@
                             ${{ number_format($pago->monto, 2) }}
                         </td>
                         <td class="td-center">
-                            <span class="badge badge-method">
+                            <span class="status-badge">
                                 {{ ucfirst($pago->metodo_pago ?? 'N/A') }}
                             </span>
                         </td>

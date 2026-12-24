@@ -2,27 +2,38 @@
 document.addEventListener('DOMContentLoaded', () => {
     const { pedir, escapar: e, moneda, fecha } = window.panelApi;
     const $ = (id) => document.getElementById(id);
-    const avisar = (modulo, texto, tipo) => window.panelApi.mensaje(document.querySelector(`#mod-${modulo} .mensajes`), texto, tipo);
+    const avisar = window.avisar;
     const vacia = (columnas, texto) => `<tr><td colspan="${columnas}" style="text-align: center; padding: 20px;">${e(texto)}</td></tr>`;
     const insignia = (texto, clase) => `<span class="status-badge status-${clase}">${e(texto)}</span>`;
 
     // Ejecuta una acción con el botón bloqueado y muestra el resultado
-    async function ejecutar(modulo, boton, accion) {
+    async function ejecutar(boton, accion) {
         const form = boton?.form;
         if (form) window.erroresFormulario.limpiar(form);
         if (boton) boton.disabled = true;
         try {
             const json = await accion();
-            if (json?.message) avisar(modulo, json.message, 'success');
+            if (json?.message) avisar(json.message, 'success');
             return true;
         } catch (error) {
             if (form) window.mostrarErrorGuardar(form, error);
-            else avisar(modulo, error.message, 'error');
+            else avisar(error.message, 'error');
             return false;
         } finally {
             if (boton) boton.disabled = false;
         }
     }
+
+    // Los errores se marcan en cada campo, como en las demás secciones, y no con la burbuja del navegador
+    document.querySelectorAll('.module form').forEach((form) => {
+        form.noValidate = true;
+        form.addEventListener('submit', (ev) => {
+            if (window.erroresFormulario.validar(form)) return;
+            ev.preventDefault();
+            ev.stopImmediatePropagation();
+        }, true);
+        form.addEventListener('reset', () => window.erroresFormulario.limpiar(form));
+    });
 
     document.querySelectorAll('[data-mostrar]').forEach((b) => b.addEventListener('click', () => { $(b.dataset.mostrar).hidden = false; }));
     document.querySelectorAll('[data-ocultar]').forEach((b) => b.addEventListener('click', () => {
@@ -37,7 +48,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const SIN_REGISTRO = 'Sin registro';
 
     async function cargarMascotas() {
-        await ejecutar('mascotas', null, async () => {
+        await ejecutar(null, async () => {
             const datos = await pedir('/admin/mascotas');
             mascotas = datos.mascotas;
             propietarios = datos.propietarios;
@@ -68,7 +79,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 <td>${m.estado === 'activo' ? insignia('Activa', 'active') : insignia('Inactiva', 'inactive')}</td>
                 <td>
                     <button type="button" class="btn-outline" data-accion="ver" data-id="${Number(m.id_mascota)}">Ver</button>
-                    <button type="button" class="btn-outline" data-accion="editar" data-id="${Number(m.id_mascota)}">Editar</button>
+                    <button type="button" class="btn-secondary" data-accion="editar" data-id="${Number(m.id_mascota)}">Editar</button>
                     <button type="button" class="btn-danger" data-accion="eliminar" data-id="${Number(m.id_mascota)}">Eliminar</button>
                 </td>
             </tr>`).join('') || vacia(8, mascotas.length ? 'Ninguna mascota coincide con el filtro' : 'No hay mascotas registradas');
@@ -115,14 +126,14 @@ document.addEventListener('DOMContentLoaded', () => {
 
         if (boton.dataset.accion === 'eliminar') {
             if (!await window.confirmar('¿Eliminar esta mascota? No se puede deshacer.', { accion: 'Eliminar', peligro: true })) return;
-            if (await ejecutar('mascotas', boton, () => pedir(url, null, 'DELETE'))) {
+            if (await ejecutar(boton, () => pedir(url, null, 'DELETE'))) {
                 $('mascotaForm').hidden = true;
                 $('mascotaDetalle').hidden = true;
                 cargarMascotas();
             }
             return;
         }
-        await ejecutar('mascotas', boton, async () => {
+        await ejecutar(boton, async () => {
             const mascota = await pedir(url);
             (boton.dataset.accion === 'editar' ? abrirMascota : verMascota)(mascota);
         });
@@ -131,7 +142,7 @@ document.addEventListener('DOMContentLoaded', () => {
         ev.preventDefault();
         const form = ev.target;
         const url = mascotaId ? `/admin/mascotas/${mascotaId}` : '/admin/mascotas';
-        if (await ejecutar('mascotas', ev.submitter, () => pedir(url, new FormData(form), mascotaId ? 'PUT' : 'POST'))) {
+        if (await ejecutar(ev.submitter, () => pedir(url, new FormData(form), mascotaId ? 'PUT' : 'POST'))) {
             form.hidden = true;
             cargarMascotas();
         }
@@ -143,7 +154,7 @@ document.addEventListener('DOMContentLoaded', () => {
     async function cargarFinanzas() {
         const mes = $('finanzasMes').value;
         if (!mes) return;
-        await ejecutar('finanzas', null, async () => {
+        await ejecutar(null, async () => {
             const { totales, movimientos } = await pedir(`/admin/finanzas?mes=${encodeURIComponent(mes)}`);
             if (mes !== $('finanzasMes').value) return;
             document.querySelectorAll('[data-total]').forEach((el) => { el.textContent = moneda(totales[el.dataset.total]); });
@@ -165,7 +176,7 @@ document.addEventListener('DOMContentLoaded', () => {
         ev.preventDefault();
         const form = ev.target;
         const datos = new FormData(form);
-        if (await ejecutar('finanzas', ev.submitter, () => pedir('/admin/finanzas', datos, 'POST'))) {
+        if (await ejecutar(ev.submitter, () => pedir('/admin/finanzas', datos, 'POST'))) {
             $('finanzasMes').value = datos.get('fecha').substring(0, 7);
             form.reset();
             form.hidden = true;
@@ -175,7 +186,7 @@ document.addEventListener('DOMContentLoaded', () => {
     $('finanzasTabla').addEventListener('click', async (ev) => {
         const boton = ev.target.closest('[data-eliminar]');
         if (!boton || !await window.confirmar('¿Eliminar este movimiento? No se puede deshacer.', { accion: 'Eliminar', peligro: true })) return;
-        if (await ejecutar('finanzas', boton, () => pedir(`/admin/finanzas/${boton.dataset.eliminar}`, null, 'DELETE'))) cargarFinanzas();
+        if (await ejecutar(boton, () => pedir(`/admin/finanzas/${boton.dataset.eliminar}`, null, 'DELETE'))) cargarFinanzas();
     });
 
     // ── Inventario ───────────────────────────────────────────────────
@@ -183,7 +194,7 @@ document.addEventListener('DOMContentLoaded', () => {
     let productoId = null;
 
     async function cargarInventario() {
-        await ejecutar('inventario', null, async () => {
+        await ejecutar(null, async () => {
             productos = await pedir('/admin/inventario');
             $('inventarioTabla').innerHTML = productos.map((p) => {
                 const estado = !p.activo ? insignia('Inactivo', 'inactive')
@@ -198,8 +209,8 @@ document.addEventListener('DOMContentLoaded', () => {
                     <td>${moneda(p.precio)}</td>
                     <td>${estado}</td>
                     <td>
-                        <button type="button" class="btn-outline" data-accion="editar" data-id="${id}">Editar</button>
-                        <button type="button" class="btn-outline" data-accion="stock" data-id="${id}">Ajustar stock</button>
+                        <button type="button" class="btn-secondary" data-accion="editar" data-id="${id}">Editar</button>
+                        <button type="button" class="btn-secondary" data-accion="stock" data-id="${id}">Ajustar stock</button>
                         <button type="button" class="${p.activo ? 'btn-danger' : 'btn-outline'}" data-accion="estado" data-id="${id}">${p.activo ? 'Desactivar' : 'Activar'}</button>
                     </td>
                 </tr>`;
@@ -225,7 +236,7 @@ document.addEventListener('DOMContentLoaded', () => {
         ev.preventDefault();
         const form = ev.target;
         const url = productoId ? `/admin/inventario/${productoId}` : '/admin/inventario';
-        if (await ejecutar('inventario', ev.submitter, () => pedir(url, new FormData(form), productoId ? 'PUT' : 'POST'))) {
+        if (await ejecutar(ev.submitter, () => pedir(url, new FormData(form), productoId ? 'PUT' : 'POST'))) {
             form.hidden = true;
             cargarInventario();
         }
@@ -245,16 +256,17 @@ document.addEventListener('DOMContentLoaded', () => {
             $('stockForm').hidden = false;
             $('stockCantidad').focus();
         } else {
+            if (producto.activo && !await window.confirmar(`¿Desactivar ${producto.nombre}? Podrás activarlo de nuevo.`, { accion: 'Desactivar', peligro: true })) return;
             const datos = new FormData();
             datos.set('estado', producto.activo ? 'inactivo' : 'activo');
-            if (await ejecutar('inventario', boton, () => pedir(`/admin/inventario/${producto.id_producto}/estado`, datos, 'PATCH'))) cargarInventario();
+            if (await ejecutar(boton, () => pedir(`/admin/inventario/${producto.id_producto}/estado`, datos, 'PATCH'))) cargarInventario();
         }
     });
     $('stockForm').addEventListener('submit', async (ev) => {
         ev.preventDefault();
         const datos = new FormData();
         datos.set('cantidad', Number($('stockCantidad').value) * Number($('stockTipo').value));
-        if (await ejecutar('inventario', ev.submitter, () => pedir(`/admin/inventario/${productoId}/stock`, datos, 'PATCH'))) {
+        if (await ejecutar(ev.submitter, () => pedir(`/admin/inventario/${productoId}/stock`, datos, 'PATCH'))) {
             ev.target.hidden = true;
             cargarInventario();
         }
@@ -264,7 +276,7 @@ document.addEventListener('DOMContentLoaded', () => {
     $('configuracionForm').addEventListener('submit', async (ev) => {
         ev.preventDefault();
         const datos = new FormData(ev.target);
-        if (await ejecutar('configuracion', ev.submitter, () => pedir(ev.target.action, datos, 'PUT'))) {
+        if (await ejecutar(ev.submitter, () => pedir(ev.target.action, datos, 'PUT'))) {
             document.querySelector('.brand-name').textContent = datos.get('nombre');
         }
     });
@@ -275,7 +287,7 @@ document.addEventListener('DOMContentLoaded', () => {
         const desde = $('repDesde').value;
         const hasta = $('repHasta').value;
         if (!desde || !hasta || desde > hasta) {
-            avisar('reportes', 'Elige un período válido: la fecha final no puede ser anterior a la inicial.', 'error');
+            avisar('Elige un período válido: la fecha final no puede ser anterior a la inicial.', 'error');
             return;
         }
         window.location.href = `/admin/reportes/${enlace.dataset.reporte}?desde=${desde}&hasta=${hasta}`;

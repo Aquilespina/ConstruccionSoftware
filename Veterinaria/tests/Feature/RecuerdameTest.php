@@ -64,3 +64,13 @@ test('tras cerrar sesión el login conserva el correo solo con Recuérdame', fun
 
     entrar($this)->assertCookieExpired('correo_recordado');
 });
+
+test('al fallar la contraseña la casilla Recuérdame sigue como se dejó', function () {
+    $fallar = fn (array $extra) => $this->from('/login')->followingRedirects()
+        ->post('/login', ['correo_electronico' => 'recepcion@example.com', 'password' => 'incorrecta'] + $extra);
+
+    expect($fallar(['remember' => '1'])->getContent())->toMatch('/name="remember" value="1"\s+checked/');
+    expect($this->withCookie('correo_recordado', 'recepcion@example.com')->from('/login')->followingRedirects()
+        ->post('/login', ['correo_electronico' => 'recepcion@example.com', 'password' => 'incorrecta'])->getContent())
+        ->not->toMatch('/name="remember" value="1"\s+checked/');
+});

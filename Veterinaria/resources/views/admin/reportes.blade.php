@@ -9,7 +9,6 @@
               <input type="date" id="repHasta" class="form-control" value="{{ now()->endOfMonth()->toDateString() }}" required>
             </div>
           </div>
-          <div class="mensajes"></div>
           <div class="reports-grid">
             @foreach ([
               ['consultas', 'Reporte de Consultas', 'Todas las citas del período, con mascota, propietario, profesional y tarifa.'],
@@ -23,7 +22,7 @@
               <div class="report-card">
                 <h3>{{ $titulo }}</h3>
                 <p>{{ $texto }}</p>
-                <a class="btn-outline" data-reporte="{{ $clave }}" href="#">Descargar Excel</a>
+                <a class="btn-secondary" data-reporte="{{ $clave }}" href="#">Descargar Excel</a>
               </div>
             @endforeach
           </div>

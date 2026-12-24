@@ -130,7 +130,6 @@
     </div>
     
     <!-- Mensajes -->
-    <div id="messageContainer"></div>
     
     <!-- Formulario (oculto inicialmente) -->
     <div id="userFormContainer" style="display: none; margin-bottom: 24px;">

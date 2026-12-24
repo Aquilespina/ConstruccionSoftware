@@ -41,66 +41,6 @@ body {
 }
 
 /* Botones principales mejorados con gradientes verdes */
-.btn-primary {
-  background: linear-gradient(135deg, var(--primary) 0%, var(--secondary) 100%);
-  color: white;
-  border: none;
-  border-radius: var(--border-radius);
-  padding: 12px 20px;
-  font-weight: 600;
-  cursor: pointer;
-  transition: all 0.3s ease;
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  box-shadow: var(--shadow-md);
-  position: relative;
-  overflow: hidden;
-}
-
-.btn-primary::before {
-  content: '';
-  position: absolute;
-  top: 0;
-  left: -100%;
-  width: 100%;
-  height: 100%;
-  background: linear-gradient(90deg, transparent, rgba(255,255,255,0.2), transparent);
-  transition: left 0.5s;
-}
-
-.btn-primary:hover::before {
-  left: 100%;
-}
-
-.btn-primary:hover {
-  transform: translateY(-2px);
-  box-shadow: var(--shadow-xl);
-  background: linear-gradient(135deg, var(--primary-dark) 0%, var(--primary) 100%);
-}
-
-.btn-secondary {
-  background: white;
-  color: var(--gray-700);
-  border: 2px solid var(--gray-300);
-  border-radius: var(--border-radius);
-  padding: 12px 20px;
-  font-weight: 600;
-  cursor: pointer;
-  transition: all 0.3s ease;
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  box-shadow: var(--shadow);
-}
-
-.btn-secondary:hover {
-  background: var(--gray-50);
-  border-color: var(--primary);
-  color: var(--primary);
-  transform: translateY(-1px);
-  box-shadow: var(--shadow-md);
-}
 
 /* Filtros mejorados con diseño moderno verde */
 .filters-bar {
@@ -347,103 +287,13 @@ body {
 
 .cita-actions {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 8px;
   flex-shrink: 0;
 }
 
-/* Botones de acción mejorados */
-.btn-action {
-  padding: 8px 16px;
-  border-radius: var(--border-radius-sm);
-  font-size: 12px;
-  font-weight: 600;
-  cursor: pointer;
-  transition: all 0.3s ease;
-  border: 2px solid;
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  white-space: nowrap;
-  text-transform: uppercase;
-  letter-spacing: 0.5px;
-}
-
-.btn-edit {
-  background: rgb(var(--marca-rgb, 5 150 105) / 0.1);
-  color: var(--primary);
-  border-color: var(--primary);
-}
-
-.btn-edit:hover {
-  background: var(--primary);
-  color: white;
-  transform: translateY(-1px);
-  box-shadow: var(--shadow-md);
-}
-
-.btn-complete {
-  background: rgba(16, 185, 129, 0.1);
-  color: var(--success);
-  border-color: var(--success);
-}
-
-.btn-complete:hover {
-  background: var(--success);
-  color: white;
-  transform: translateY(-1px);
-  box-shadow: var(--shadow-md);
-}
-
-.btn-cancel {
-  background: rgba(239, 68, 68, 0.1);
-  color: var(--danger);
-  border-color: var(--danger);
-}
-
-.btn-cancel:hover {
-  background: var(--danger);
-  color: white;
-  transform: translateY(-1px);
-  box-shadow: var(--shadow-md);
-}
-
 /* Estados de citas mejorados */
-.status-badge {
-  padding: 6px 12px;
-  border-radius: 20px;
-  font-size: 11px;
-  font-weight: 700;
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  text-transform: uppercase;
-  letter-spacing: 0.5px;
-}
-
-.status-pending {
-  background: linear-gradient(135deg, #fff7ed, #fed7aa);
-  color: #b45309;
-  border: 1px solid rgba(245, 158, 11, 0.2);
-}
-
-.status-confirmed {
-  background: linear-gradient(135deg, #ecfdf5, #a7f3d0);
-  color: #065f46;
-  border: 1px solid rgba(16, 185, 129, 0.2);
-}
-
-.status-completed {
-  background: linear-gradient(135deg, #eff6ff, #bfdbfe);
-  color: #1e40af;
-  border: 1px solid rgba(59, 130, 246, 0.2);
-}
-
-.status-cancelled {
-  background: linear-gradient(135deg, #fef2f2, #fecaca);
-  color: #991b1b;
-  border: 1px solid rgba(239, 68, 68, 0.2);
-}
 
 /* Estado vacío mejorado */
 .empty-state {
@@ -1129,11 +979,6 @@ body {
     align-items: stretch;
   }
 
-  .cita-actions .btn-action {
-    width: 100%;
-    justify-content: center;
-  }
-
   .tab-button {
     min-width: 100%;
   }
@@ -1146,28 +991,6 @@ body {
 }
 
 /* Botón Ver */
-.btn-view {
-  background: rgba(6, 182, 212, 0.1);
-  color: var(--accent);
-  border-color: var(--accent);
-}
-
-.btn-view:hover {
-  background: var(--accent);
-  color: white;
-  transform: translateY(-1px);
-  box-shadow: var(--shadow-md);
-}
-
-.btn-danger-outline {
-  background: transparent;
-  color: var(--danger);
-  border: 2px solid var(--danger);
-  border-radius: var(--border-radius-sm);
-  padding: 8px 16px;
-  font-weight: 600;
-  cursor: pointer;
-}
 
 .modal-footer-cita {
   display: flex;

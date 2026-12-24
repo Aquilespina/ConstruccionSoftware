@@ -7,7 +7,6 @@
               <button type="button" class="btn-primary" data-mostrar="finanzasForm">Nueva Transacción</button>
             </div>
           </div>
-          <div class="mensajes"></div>
           <form id="finanzasForm" class="form-section" hidden>
             <h3 class="form-section-title">Nueva Transacción</h3>
             <p class="ayuda">Los pagos de honorarios se suman solos; aquí se registran los gastos y otros ingresos.</p>
@@ -28,7 +27,7 @@
             </div>
             <div class="form-actions">
               <button type="submit" class="btn-primary">Guardar</button>
-              <button type="button" class="btn-outline" data-ocultar="finanzasForm">Cancelar</button>
+              <button type="button" class="btn-secondary" data-ocultar="finanzasForm">Cancelar</button>
             </div>
           </form>
           <div class="stats-grid" style="margin-bottom: 24px;">

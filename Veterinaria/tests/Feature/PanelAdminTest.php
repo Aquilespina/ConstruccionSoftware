@@ -566,3 +566,13 @@ test('dos familiares comparten nombre y dirección, y una mascota puede pasar de
     $this->postJson('/admin/mascotas', $mascota)->assertCreated();
     $this->postJson('/admin/mascotas', ['edad' => 51] + $mascota)->assertJsonValidationErrors('edad');
 });
+
+test('el historial no cuenta como visita una cita futura ni cancelada', function () {
+    DB::table('mascota')->insert(['nombre' => 'Max', 'especie' => 'Perro']);
+    foreach (['2026-01-10' => 'Completada', '2026-02-10' => 'Cancelada', '2030-01-10' => 'Programada'] as $fecha => $estado) {
+        DB::table('cita')->insert(['id_mascota' => 1, 'rfc_profesional' => 'X', 'fecha' => $fecha, 'horario' => '10:00', 'estado' => $estado]);
+    }
+
+    $this->actingAs($this->admin)->get('/admin/expedientes')->assertOk()
+        ->assertSee('10/01/2026')->assertDontSee('10/02/2026')->assertDontSee('10/01/2030');
+});

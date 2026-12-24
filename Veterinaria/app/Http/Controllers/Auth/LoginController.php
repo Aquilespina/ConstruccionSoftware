@@ -51,7 +51,7 @@ class LoginController extends Controller
 
         return back()->withErrors([
             'correo_electronico' => 'Credenciales inválidas o usuario inactivo.',
-        ])->onlyInput('correo_electronico');
+        ])->onlyInput('correo_electronico', 'remember');
     }
 
     public function logout(Request $request)
