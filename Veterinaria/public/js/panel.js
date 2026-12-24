@@ -29,11 +29,15 @@ document.addEventListener('DOMContentLoaded', () => {
 
     // ── Mascotas ─────────────────────────────────────────────────────
     let mascotas = [];
+    let propietarios = [];
+    let mascotaId = null;
     const SIN_REGISTRO = 'Sin registro';
 
     async function cargarMascotas() {
         await ejecutar('mascotas', null, async () => {
-            mascotas = await pedir('/admin/mascotas');
+            const datos = await pedir('/admin/mascotas');
+            mascotas = datos.mascotas;
+            propietarios = datos.propietarios;
             const personas = [...new Set(mascotas.map((m) => m.registrado_por || SIN_REGISTRO))].sort();
             const filtro = $('mascotasPersona');
             const elegida = filtro.value;
@@ -58,11 +62,77 @@ document.addEventListener('DOMContentLoaded', () => {
                 <td>${e(m.propietario || '—')}</td>
                 <td>${m.registrado_por ? `<strong>${e(m.registrado_por)}</strong><br><small>${e(m.rol)}</small>` : SIN_REGISTRO}</td>
                 <td>${fecha(m.fecha_registro)}</td>
-                <td>${Number(m.estado) ? insignia('Activa', 'active') : insignia('Inactiva', 'inactive')}</td>
-                <td><a class="btn-outline" href="/recepcion/mascotas?q=${encodeURIComponent(m.nombre)}">Ver</a></td>
+                <td>${m.estado === 'activo' ? insignia('Activa', 'active') : insignia('Inactiva', 'inactive')}</td>
+                <td>
+                    <button type="button" class="btn-outline" data-accion="ver" data-id="${Number(m.id_mascota)}">Ver</button>
+                    <button type="button" class="btn-outline" data-accion="editar" data-id="${Number(m.id_mascota)}">Editar</button>
+                    <button type="button" class="btn-secondary" data-accion="eliminar" data-id="${Number(m.id_mascota)}">Eliminar</button>
+                </td>
             </tr>`).join('') || vacia(8, mascotas.length ? 'Ninguna mascota coincide con el filtro' : 'No hay mascotas registradas');
     }
 
+    function abrirMascota(mascota = null) {
+        const form = $('mascotaForm');
+        form.reset();
+        mascotaId = mascota?.id_mascota ?? null;
+        $('mascotaDetalle').hidden = true;
+        $('mascotaTitulo').textContent = mascota ? 'Editar Mascota' : 'Nueva Mascota';
+        $('mascPropietario').replaceChildren(new Option('Seleccionar propietario', ''), ...propietarios.map((p) => new Option(p.nombre, p.id_propietario)));
+        if (mascota) {
+            ['nombre', 'id_propietario', 'raza', 'edad', 'peso', 'estado', 'historial_medico'].forEach((c) => { form.elements[c].value = mascota[c] ?? ''; });
+            ['especie', 'sexo'].forEach((c) => { form.elements[c].value = String(mascota[c] ?? '').toLowerCase(); });
+        }
+        form.hidden = false;
+        form.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        form.elements.nombre.focus({ preventScroll: true });
+    }
+
+    function verMascota(m) {
+        const datos = {
+            Propietario: m.propietario?.nombre, Teléfono: m.propietario?.telefono, Correo: m.propietario?.correo,
+            Especie: m.especie, Raza: m.raza, Sexo: m.sexo,
+            Edad: m.edad === null ? null : `${m.edad} años`, Peso: m.peso === null ? null : `${m.peso} kg`,
+            Estado: m.estado === 'activo' ? 'Activa' : 'Inactiva',
+            'Registrada por': m.registrada_por || SIN_REGISTRO, 'Fecha de registro': fecha(m.fecha_registro),
+            'Total de citas': m.total_citas, 'Última visita': fecha(m.ultima_visita), 'Historial médico': m.historial_medico,
+        };
+        $('mascotaForm').hidden = true;
+        $('detalleTitulo').textContent = m.nombre;
+        $('detalleDatos').innerHTML = Object.entries(datos).map(([k, v]) => `<div><dt>${e(k)}</dt><dd>${e(v ?? '—')}</dd></div>`).join('');
+        $('mascotaDetalle').hidden = false;
+        $('mascotaDetalle').scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }
+
+    $('nuevaMascota').addEventListener('click', () => abrirMascota());
+    $('cerrarDetalle').addEventListener('click', () => { $('mascotaDetalle').hidden = true; });
+    $('mascotasTabla').addEventListener('click', async (ev) => {
+        const boton = ev.target.closest('[data-accion]');
+        if (!boton) return;
+        const url = `/admin/mascotas/${boton.dataset.id}`;
+
+        if (boton.dataset.accion === 'eliminar') {
+            if (!confirm('¿Eliminar esta mascota? No se puede deshacer.')) return;
+            if (await ejecutar('mascotas', boton, () => pedir(url, null, 'DELETE'))) {
+                $('mascotaForm').hidden = true;
+                $('mascotaDetalle').hidden = true;
+                cargarMascotas();
+            }
+            return;
+        }
+        await ejecutar('mascotas', boton, async () => {
+            const mascota = await pedir(url);
+            (boton.dataset.accion === 'editar' ? abrirMascota : verMascota)(mascota);
+        });
+    });
+    $('mascotaForm').addEventListener('submit', async (ev) => {
+        ev.preventDefault();
+        const form = ev.target;
+        const url = mascotaId ? `/admin/mascotas/${mascotaId}` : '/admin/mascotas';
+        if (await ejecutar('mascotas', ev.submitter, () => pedir(url, new FormData(form), mascotaId ? 'PUT' : 'POST'))) {
+            form.hidden = true;
+            cargarMascotas();
+        }
+    });
     $('mascotasTexto').addEventListener('input', pintarMascotas);
     $('mascotasPersona').addEventListener('change', pintarMascotas);
 
@@ -222,13 +292,22 @@ document.addEventListener('DOMContentLoaded', () => {
                 const { grupos } = await pedir(`/recepcion/buscar?q=${encodeURIComponent(texto)}`);
                 if (texto !== buscador.value.trim()) return;
                 resultados.innerHTML = grupos.map((g) => `<strong>${e(g.modulo)}</strong>${g.items.map((i) =>
-                    `<a href="${e(i.url)}">${e(i.titulo)}<small>${e(i.subtitulo)}</small></a>`).join('')}`).join('')
+                    `<a href="${e(i.url)}"${g.modulo === 'Mascotas' ? ' data-mascotas' : ''}>${e(i.titulo)}<small>${e(i.subtitulo)}</small></a>`).join('')}`).join('')
                     || '<p>Sin resultados</p>';
             } catch (error) {
                 resultados.textContent = error.message;
             }
             resultados.hidden = false;
         }, 300);
+    });
+    // Las mascotas se abren en el propio panel, no en la pantalla de recepción
+    resultados.addEventListener('click', (ev) => {
+        if (!ev.target.closest('[data-mascotas]')) return;
+        ev.preventDefault();
+        resultados.hidden = true;
+        $('mascotasPersona').value = '';
+        $('mascotasTexto').value = buscador.value.trim();
+        document.querySelector('.nav-item[data-target="mascotas"]').click();
     });
     buscador.addEventListener('keydown', (ev) => { if (ev.key === 'Escape') resultados.hidden = true; });
     document.addEventListener('click', (ev) => { if (!ev.target.closest('.search-container')) resultados.hidden = true; });

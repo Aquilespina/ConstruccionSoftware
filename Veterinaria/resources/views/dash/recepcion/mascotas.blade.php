@@ -265,8 +265,8 @@
             <strong class="detail-value" id="ver-mascota-created-at">-</strong>
           </div>
           <div class="detail-card">
-            <span class="detail-label">Actualizada</span>
-            <strong class="detail-value" id="ver-mascota-updated-at">-</strong>
+            <span class="detail-label">Registrada por</span>
+            <strong class="detail-value" id="ver-mascota-registrada-por">-</strong>
           </div>
         </div>
 
@@ -295,7 +295,7 @@
   window.ESPECIES_DISPONIBLES = @json($especiesJs);
 </script>
 <script src="{{ asset('js/recepcion/form-validation.js') }}"></script>
-<script src="{{ asset('js/recepcion/mascotas.js') }}"></script>
+<script src="{{ asset('js/recepcion/mascotas.js') }}?v={{ filemtime(public_path('js/recepcion/mascotas.js')) }}"></script>
 
 <script>
   // Exportar mascotas a Excel

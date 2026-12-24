@@ -24,7 +24,7 @@ window.panelApi = {
         if (!respuesta.ok) {
             throw new Error(json.errors
                 ? Object.values(json.errors).flat().join(' ')
-                : 'No se pudo completar la operación.');
+                : (respuesta.status === 409 && json.message) || 'No se pudo completar la operación.');
         }
         return json;
     },

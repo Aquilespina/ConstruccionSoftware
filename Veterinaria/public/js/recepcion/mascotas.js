@@ -318,8 +318,8 @@ function cargarDetalleMascotaEnVista(mascota) {
     mostrarTextoDetalleMascota('ver-mascota-edad', mascota?.edad ?? '-');
     mostrarTextoDetalleMascota('ver-mascota-peso', mascota?.peso !== null && mascota?.peso !== undefined && mascota?.peso !== '' ? `${mascota.peso} kg` : '-');
     mostrarTextoDetalleMascota('ver-mascota-ultima-visita', mascota?.ultima_visita || '-');
-    mostrarTextoDetalleMascota('ver-mascota-created-at', mascota?.created_at || '-');
-    mostrarTextoDetalleMascota('ver-mascota-updated-at', mascota?.updated_at || '-');
+    mostrarTextoDetalleMascota('ver-mascota-created-at', mascota?.fecha_registro || '-');
+    mostrarTextoDetalleMascota('ver-mascota-registrada-por', mascota?.registrada_por || 'Sin registro');
     mostrarTextoDetalleMascota('ver-mascota-historial', mascota?.historial_medico || 'Sin historial médico registrado.');
     mostrarTextoDetalleMascota('ver-mascota-total-citas', mascota?.total_citas ?? 0);
     mostrarTextoDetalleMascota('ver-mascota-avatar', avatar);
@@ -353,7 +353,7 @@ function limpiarModalVerMascota() {
     mostrarTextoDetalleMascota('ver-mascota-peso', '-');
     mostrarTextoDetalleMascota('ver-mascota-ultima-visita', '-');
     mostrarTextoDetalleMascota('ver-mascota-created-at', '-');
-    mostrarTextoDetalleMascota('ver-mascota-updated-at', '-');
+    mostrarTextoDetalleMascota('ver-mascota-registrada-por', '-');
     mostrarTextoDetalleMascota('ver-mascota-historial', 'Sin historial médico registrado.');
     mostrarTextoDetalleMascota('ver-mascota-total-citas', '0');
     mostrarTextoDetalleMascota('ver-mascota-avatar', '🐾');
@@ -538,9 +538,7 @@ async function cargarPropietarios() {
         console.log('Cargando propietarios...');
         // Intentar múltiples endpoints por compatibilidad con distintas rutas de la API.
         const endpoints = [
-            '/api/mascotas/propietarios', // endpoint que podría usar el método getPropietarios
-            '/api/propietarios',
-            '/mascotas/propietarios'
+            '/api/propietarios'
         ];
 
         let response = null;
@@ -671,7 +669,6 @@ async function guardarMascota() {
         peso: pesoValor === '' ? null : parseFloat(pesoValor),
         sexo: document.getElementById('mascota-sexo').value,
         estado: document.getElementById('mascota-estado').value,
-        historial_medico: document.getElementById('mascota-historial')?.value || '',
         id_propietario: parseInt(document.getElementById('mascota-propietario').value, 10),
     };
     
