@@ -31,7 +31,7 @@
             </div>
             <div class="form-row">
               <div class="form-group"><label for="mascEdad">Edad (años)</label>
-                <input type="number" id="mascEdad" name="edad" class="form-control" min="0" max="15" step="1"></div>
+                <input type="number" id="mascEdad" name="edad" class="form-control" min="0" max="50" step="1"></div>
               <div class="form-group"><label for="mascPeso">Peso (kg)</label>
                 <input type="number" id="mascPeso" name="peso" class="form-control" min="0" max="100" step="0.01"></div>
               <div class="form-group"><label for="mascEstado">Estado *</label>

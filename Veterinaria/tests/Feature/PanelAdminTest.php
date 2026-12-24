@@ -555,3 +555,14 @@ test('desmarcar «activo» desactiva al profesional', function () {
     ])->assertOk();
     expect((bool) DB::table('profesional')->where('rfc', 'RFC1')->value('activo'))->toBeFalse();
 });
+
+test('dos familiares comparten nombre y dirección, y una mascota puede pasar de 15 años', function () {
+    $datos = ['nombre' => 'Ana López', 'telefono' => '5511111111', 'direccion' => 'Calle Uno 123', 'correo_electronico' => 'ana@example.com'];
+    $id = $this->actingAs($this->admin)->postJson('/admin/propietarios', $datos)->assertCreated()->json('propietario.id_propietario');
+    $this->postJson('/admin/propietarios', $datos)->assertOnlyJsonValidationErrors(['telefono', 'correo_electronico']);
+    $this->postJson('/admin/propietarios', ['telefono' => '5522222222', 'correo_electronico' => 'ana2@example.com'] + $datos)->assertCreated();
+
+    $mascota = ['nombre' => 'Misu', 'especie' => 'gato', 'raza' => 'Mestizo', 'edad' => 19, 'sexo' => 'hembra', 'estado' => '1', 'id_propietario' => $id];
+    $this->postJson('/admin/mascotas', $mascota)->assertCreated();
+    $this->postJson('/admin/mascotas', ['edad' => 51] + $mascota)->assertJsonValidationErrors('edad');
+});
