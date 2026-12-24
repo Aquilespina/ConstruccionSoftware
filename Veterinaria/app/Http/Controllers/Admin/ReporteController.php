@@ -39,6 +39,58 @@ class ReporteController extends PanelController
         return SimpleXlsxExporter::download($nombre, $encabezados, $filas, ucfirst($reporte));
     }
 
+    // Cifras de las gráficas del módulo Reportes para el período elegido
+    public function resumen(Request $request)
+    {
+        $periodo = $this->validar($request, [
+            'desde' => 'required|date_format:Y-m-d',
+            'hasta' => 'required|date_format:Y-m-d|after_or_equal:desde',
+        ], ['desde' => 'inicio', 'hasta' => 'fin']);
+        $desde = Carbon::parse($periodo['desde']);
+        $hasta = Carbon::parse($periodo['hasta']);
+
+        $citas = Cita::with('profesional')
+            ->whereDate('fecha', '>=', $desde->toDateString())
+            ->whereDate('fecha', '<=', $hasta->toDateString())
+            ->where('estado', '!=', 'Cancelada')->get();
+        $porDia = $citas->groupBy(fn (Cita $c) => $c->fecha->dayOfWeekIso);
+        $libro = LibroFinanciero::entre($desde, $hasta);
+
+        // Siempre los últimos cinco meses, para que haya con qué comparar
+        $inicioMeses = $hasta->copy()->startOfMonth()->subMonthsNoOverflow(4);
+        $libroMeses = LibroFinanciero::entre($inicioMeses, $hasta->copy()->endOfMonth())->groupBy(fn ($m) => substr($m['fecha'], 0, 7));
+
+        $productos = Producto::where('activo', 1)->get();
+
+        return response()->json([
+            'consultas' => [
+                'total' => $citas->count(),
+                'dias' => collect(['Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom'])->map(fn ($dia, $i) => [
+                    'dia' => $dia,
+                    'general' => $porDia->get($i + 1, collect())->where('tipo_cita', '!=', 'Urgencia')->count(),
+                    'urgencias' => $porDia->get($i + 1, collect())->where('tipo_cita', 'Urgencia')->count(),
+                ]),
+            ],
+            'finanzas' => LibroFinanciero::totales($libro) + [
+                'meses' => collect(range(0, 4))->map(function ($n) use ($inicioMeses, $libroMeses) {
+                    $mes = $inicioMeses->copy()->addMonthsNoOverflow($n);
+
+                    return ['mes' => ucfirst($mes->locale('es')->isoFormat('MMM'))]
+                        + LibroFinanciero::totales($libroMeses->get($mes->format('Y-m'), collect()));
+                }),
+            ],
+            'usuarios' => User::get()->groupBy(fn (User $u) => $u->estado === 'activo' ? ucfirst((string) $u->tipo_permiso) : 'Inactivos')->map->count(),
+            'inventario' => [
+                'alertas' => $productos->filter(fn ($p) => $p->stock <= $p->stock_minimo)->count(),
+                // Primero los que están más cerca de agotarse
+                'productos' => $productos->sortBy(fn ($p) => $p->stock / max(1, $p->stock_minimo))->take(5)
+                    ->map->only(['nombre', 'stock', 'stock_minimo'])->values(),
+            ],
+            'medicos' => $citas->where('estado', 'Completada')->countBy(fn (Cita $c) => $c->profesional?->nombre ?? 'Sin profesional')->sortDesc()->take(5),
+            'procedimientos' => $citas->where('estado', 'Completada')->countBy(fn (Cita $c) => $c->tipo_cita ?? 'Consulta')->sortDesc(),
+        ]);
+    }
+
     // Con $tipos: solo los procedimientos ya realizados
     private function citas(Carbon $desde, Carbon $hasta, ?array $tipos = null): array
     {

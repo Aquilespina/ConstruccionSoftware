@@ -1,440 +1,106 @@
 @extends('dash.recepcion')
-@section('page-title', 'Detalle Honorario #' . $honorario->id_honorario)
+@section('page-title', 'Honorario #'.$honorario->id_honorario)
+@section('volver')
+  <a class="btn-secondary btn-small" href="{{ route('honorarios.honorarios.index') }}"><x-icono n="arrow_back" /> Honorarios</a>
+@endsection
 @push('styles')
 <link rel="stylesheet" href="{{ asset('css/recepcion/honorarios.css') }}?v={{ filemtime(public_path('css/recepcion/honorarios.css')) }}">
-<style>
-    .show-container { max-width: 1000px; margin: 0 auto; padding: 0 0 40px; }
-
-    /* ── Encabezado ── */
-    .show-header {
-        display: flex;
-        justify-content: space-between;
-        align-items: flex-start;
-        margin-bottom: 24px;
-        flex-wrap: wrap;
-        gap: 12px;
-    }
-    .show-title { font-size: 22px; font-weight: 700; color: #1e293b; margin: 0; }
-    .show-subtitle { font-size: 13px; color: #64748b; margin: 4px 0 0; }
-    .show-actions { display: flex; gap: 10px; flex-wrap: wrap; }
-
-    /* ── Cards de resumen ── */
-    .summary-grid {
-        display: grid;
-        grid-template-columns: repeat(3, 1fr);
-        gap: 16px;
-        margin-bottom: 24px;
-    }
-    .summary-card {
-        background: #fff;
-        border: 1px solid #e2e8f0;
-        border-radius: 10px;
-        padding: 18px 20px;
-    }
-    .summary-card .sc-label { font-size: 12px; color: #64748b; text-transform: uppercase; letter-spacing: .5px; }
-    .summary-card .sc-value { font-size: 22px; font-weight: 700; margin: 4px 0 0; color: #1e293b; }
-    .summary-card.sc-green .sc-value { color: #059669; }
-    .summary-card.sc-red   .sc-value { color: #dc2626; }
-    .summary-card.sc-blue  .sc-value { color: #2563eb; }
-
-    /* ── Barra de progreso ── */
-    .progress-wrap { margin-bottom: 24px; background: #fff; border: 1px solid #e2e8f0; border-radius: 10px; padding: 18px 20px; }
-    .progress-wrap .pw-header { display: flex; justify-content: space-between; font-size: 13px; color: #475569; margin-bottom: 8px; }
-    .progress-bar-bg { background: #e2e8f0; border-radius: 999px; height: 10px; overflow: hidden; }
-    .progress-bar-fill { height: 100%; border-radius: 999px; background: linear-gradient(90deg,#059669,#34d399); transition: width .4s; }
-
-    /* ── Panel de dos columnas ── */
-    .info-panels {
-        display: grid;
-        grid-template-columns: 1fr 1fr;
-        gap: 16px;
-        margin-bottom: 24px;
-    }
-    .info-panel {
-        background: #fff;
-        border: 1px solid #e2e8f0;
-        border-radius: 10px;
-        overflow: hidden;
-    }
-    .info-panel-header {
-        background: #f8fafc;
-        border-bottom: 1px solid #e2e8f0;
-        padding: 12px 18px;
-        font-size: 13px;
-        font-weight: 600;
-        color: #334155;
-        display: flex;
-        align-items: center;
-        gap: 8px;
-    }
-    .info-panel-body { padding: 16px 18px; }
-    .info-row { display: flex; justify-content: space-between; padding: 6px 0; border-bottom: 1px solid #f1f5f9; font-size: 14px; }
-    .info-row:last-child { border-bottom: none; }
-    .info-row .ir-label { color: #64748b; }
-    .info-row .ir-value { font-weight: 500; color: #1e293b; text-align: right; }
-
-    /* ── Tabla de conceptos ── */
-    .section-card {
-        background: #fff;
-        border: 1px solid #e2e8f0;
-        border-radius: 10px;
-        overflow: hidden;
-        margin-bottom: 24px;
-    }
-    .section-card-header {
-        background: #f8fafc;
-        border-bottom: 1px solid #e2e8f0;
-        padding: 14px 20px;
-        font-size: 14px;
-        font-weight: 600;
-        color: #334155;
-        display: flex;
-        align-items: center;
-        gap: 8px;
-    }
-    .conceptos-table { width: 100%; border-collapse: collapse; font-size: 14px; }
-    .conceptos-table th {
-        background: #f8fafc;
-        border-bottom: 1px solid #e2e8f0;
-        padding: 10px 16px;
-        text-align: left;
-        font-size: 12px;
-        font-weight: 600;
-        color: #64748b;
-        text-transform: uppercase;
-        letter-spacing: .4px;
-    }
-    .conceptos-table td { padding: 12px 16px; border-bottom: 1px solid #f1f5f9; color: #1e293b; }
-    .conceptos-table tr:last-child td { border-bottom: none; }
-    .conceptos-table tr:hover td { background: #f8fafc; }
-    .td-right { text-align: right; }
-    .td-center { text-align: center; }
-
-    /* ── Totales ── */
-    .totals-box {
-        background: #f8fafc;
-        border-top: 2px solid #e2e8f0;
-        padding: 16px 20px;
-    }
-    .totals-box .tb-row { display: flex; justify-content: flex-end; gap: 40px; padding: 4px 0; font-size: 14px; color: #475569; }
-    .totals-box .tb-row.tb-total { font-size: 16px; font-weight: 700; color: #1e293b; border-top: 1px solid #e2e8f0; padding-top: 10px; margin-top: 4px; }
-    .totals-box .tb-row.tb-pagado { color: #059669; font-weight: 600; }
-    .totals-box .tb-row.tb-saldo  { color: #dc2626; font-weight: 600; }
-    .totals-box .tb-row.tb-saldo.pagado { color: #059669; }
-
-    /* ── Historial de pagos ── */
-    .pagos-table { width: 100%; border-collapse: collapse; font-size: 14px; }
-    .pagos-table th {
-        background: #f8fafc;
-        border-bottom: 1px solid #e2e8f0;
-        padding: 10px 16px;
-        text-align: left;
-        font-size: 12px;
-        font-weight: 600;
-        color: #64748b;
-        text-transform: uppercase;
-        letter-spacing: .4px;
-    }
-    .pagos-table td { padding: 12px 16px; border-bottom: 1px solid #f1f5f9; color: #1e293b; }
-    .pagos-table tr:last-child td { border-bottom: none; }
-    .pagos-table tr:hover td { background: #f8fafc; }
-
-    /* ── Badges ── */
-
-    /* ── Estado vacío ── */
-    .empty-pagos { padding: 24px; text-align: center; color: #94a3b8; font-size: 14px; }
-
-    /* ── Resumen conceptos ── */
-    .resumen-conceptos {
-        display: flex;
-        gap: 20px;
-        padding: 14px 20px;
-        border-top: 1px solid #e2e8f0;
-        font-size: 13px;
-    }
-    .rc-item { display: flex; align-items: center; gap: 6px; }
-    .rc-dot { width: 10px; height: 10px; border-radius: 50%; }
-    .rc-dot-pagado { background: #059669; }
-    .rc-dot-parcial { background: #2563eb; }
-    .rc-dot-pendiente { background: #dc2626; }
-
-    @media (max-width: 768px) {
-        .summary-grid { grid-template-columns: 1fr; }
-        .info-panels  { grid-template-columns: 1fr; }
-        .show-header  { flex-direction: column; }
-    }
-</style>
 @endpush
 @section('content')
+@php
+  $saldo = max($saldoPendiente, 0);
+  $porEstado = $detallesConEstado->countBy('estado_pago');
+  $fecha = fn ($valor, $formato = 'd/m/Y') => $valor ? \Carbon\Carbon::parse($valor)->format($formato) : '—';
+@endphp
 <section id="mod-honorarios" class="module active">
-<div class="show-container">
-
-    {{-- Encabezado --}}
-    <div class="show-header">
-        <div>
-            <h2 class="show-title">Honorario #{{ $honorario->id_honorario }}</h2>
-            <p class="show-subtitle">
-                Registrado el {{ \Carbon\Carbon::parse($honorario->fecha_ingreso)->format('d/m/Y') }}
-                @if($honorario->fecha_corte)
-                    &nbsp;&bull;&nbsp; Corte: {{ \Carbon\Carbon::parse($honorario->fecha_corte)->format('d/m/Y') }}
-                @endif
-            </p>
-        </div>
-        <div class="show-actions">
-            <a href="{{ route('honorarios.honorarios.index') }}" class="btn-secondary btn-small">
-                &larr; Volver
-            </a>
-            @if($honorario->estado !== 'Pagado')
-                <button class="btn-secondary btn-small"
-                        onclick="editarHonorario({{ $honorario->id_honorario }})">
-                    Editar
-                </button>
-                <button class="btn-primary btn-small"
-                        onclick="abrirModalPagoShow({{ $honorario->id_honorario }})">
-                    Registrar Pago
-                </button>
-            @endif
-            <a href="{{ route('honorarios.honorarios.pdf', $honorario->id_honorario) }}"
-               class="btn-secondary btn-small" target="_blank">
-                Descargar PDF
-            </a>
-        </div>
+  <div class="panel-card ficha">
+    <span class="stat-icon tono-marca"><x-icono n="receipt_long" /></span>
+    <div>
+      <div class="fila-titulo">
+        <h2 class="ficha-nombre">Honorario #{{ $honorario->id_honorario }}</h2>
+        <span class="status-badge status-{{ strtolower($honorario->estado) }}">{{ $honorario->estado }}</span>
+      </div>
+      <p class="panel-texto">Registrado el {{ $fecha($honorario->fecha_ingreso) }} · Corte: {{ $fecha($honorario->fecha_corte) }}</p>
     </div>
-
-    {{-- Cards de resumen --}}
-    @php
-        $conceptosPagados   = $detallesConEstado->where('estado_pago','Pagado')->count();
-        $conceptosParciales = $detallesConEstado->where('estado_pago','Parcial')->count();
-        $conceptosPendientes= $detallesConEstado->where('estado_pago','Pendiente')->count();
-    @endphp
-    <div class="summary-grid">
-        <div class="summary-card sc-blue">
-            <div class="sc-label">Subtotal</div>
-            <div class="sc-value">${{ number_format($honorario->subtotal, 2) }}</div>
-        </div>
-        <div class="summary-card sc-green">
-            <div class="sc-label">Total Pagado</div>
-            <div class="sc-value">${{ number_format($totalPagadoReal, 2) }}</div>
-        </div>
-        <div class="summary-card {{ $saldoPendiente > 0 ? 'sc-red' : 'sc-green' }}">
-            <div class="sc-label">Saldo Pendiente</div>
-            <div class="sc-value">${{ number_format(max($saldoPendiente, 0), 2) }}</div>
-        </div>
+    <div class="module-actions" style="margin-left: auto">
+      <a href="{{ route('honorarios.honorarios.pdf', $honorario->id_honorario) }}" class="btn-outline" target="_blank"><x-icono n="download" /> Descargar PDF</a>
+      @if ($honorario->estado !== 'Pagado')
+        <button type="button" class="btn-secondary" onclick="editarHonorario({{ $honorario->id_honorario }})"><x-icono n="edit" /> Editar</button>
+        <button type="button" class="btn-primary" onclick="abrirModalPagoShow({{ $honorario->id_honorario }})"><x-icono n="payments" /> Registrar Pago</button>
+      @endif
     </div>
+  </div>
 
-    {{-- Barra de progreso --}}
-    <div class="progress-wrap">
-        <div class="pw-header">
-            <span>Progreso de pago</span>
-            <span>
-                <strong>{{ number_format($porcentajePagado, 1) }}%</strong> pagado &mdash;
-                {{ $pagos->count() }} pago(s) registrado(s)
-            </span>
-        </div>
-        <div class="progress-bar-bg">
-            <div class="progress-bar-fill" style="width: {{ min($porcentajePagado, 100) }}%"></div>
-        </div>
+  <div class="stats-grid">
+    <x-indicador titulo="Subtotal" icono="receipt_long" tono="azul" :valor="'$'.number_format($honorario->subtotal, 2)" :nota="$detallesConEstado->count().' concepto(s)'" />
+    <x-indicador titulo="Total pagado" icono="check_circle" :valor="'$'.number_format($totalPagadoReal, 2)" :nota="$pagos->count().' pago(s) registrado(s)'" />
+    <x-indicador titulo="Saldo pendiente" icono="payments" :tono="$saldo > 0 ? 'ambar' : 'marca'" :valor="'$'.number_format($saldo, 2)" :nota="$saldo > 0 ? 'Por cobrar' : 'Liquidado'" />
+  </div>
+
+  <div class="panel-card">
+    <x-barra texto="Progreso de pago" :valor="min($porcentajePagado, 100)" :maximo="100" :cifra="number_format($porcentajePagado, 1).'%'" />
+  </div>
+
+  <div class="panels-grid">
+    @foreach ([
+      ['Propietario', 'person', ['Nombre' => $honorario->propietario_nombre, 'Teléfono' => $honorario->propietario_telefono, 'Dirección' => $honorario->propietario_direccion]],
+      ['Mascota', 'pets', ['Nombre' => $honorario->mascota_nombre, 'Especie y raza' => implode(' · ', array_filter([$honorario->especie, $honorario->raza])), 'Edad' => $honorario->edad ? $honorario->edad.' años' : null, 'Hospitalización' => $honorario->hospitalizacion_fecha ? 'Ingreso: '.$fecha($honorario->hospitalizacion_fecha, 'd/m/Y H:i') : 'Sin hospitalización asociada']],
+    ] as [$titulo, $icono, $datos])
+      <div class="panel-card">
+        <div class="panel-header"><h3 class="panel-title"><x-icono :n="$icono" /> {{ $titulo }}</h3></div>
+        <dl class="datos">
+          @foreach ($datos as $campo => $valor)<div><dt>{{ $campo }}</dt><dd>{{ $valor ?: '—' }}</dd></div>@endforeach
+        </dl>
+      </div>
+    @endforeach
+  </div>
+
+  <div class="panel-card">
+    <div class="panel-header">
+      <h3 class="panel-title">Conceptos del Honorario</h3>
+      <div class="acciones">
+        @foreach ($porEstado as $estado => $cantidad)<span class="status-badge status-{{ strtolower($estado) }}">{{ $cantidad }} {{ $estado }}</span>@endforeach
+      </div>
     </div>
-
-    {{-- Paneles de información --}}
-    <div class="info-panels">
-
-        {{-- Propietario --}}
-        <div class="info-panel">
-            <div class="info-panel-header">👤 Propietario</div>
-            <div class="info-panel-body">
-                <div class="info-row">
-                    <span class="ir-label">Nombre</span>
-                    <span class="ir-value">{{ $honorario->propietario_nombre }}</span>
-                </div>
-                <div class="info-row">
-                    <span class="ir-label">Teléfono</span>
-                    <span class="ir-value">{{ $honorario->propietario_telefono ?? '—' }}</span>
-                </div>
-                <div class="info-row">
-                    <span class="ir-label">Dirección</span>
-                    <span class="ir-value">{{ $honorario->propietario_direccion ?? '—' }}</span>
-                </div>
-            </div>
-        </div>
-
-        {{-- Mascota --}}
-        <div class="info-panel">
-            <div class="info-panel-header">🐾 Mascota</div>
-            <div class="info-panel-body">
-                <div class="info-row">
-                    <span class="ir-label">Nombre</span>
-                    <span class="ir-value">{{ $honorario->mascota_nombre }}</span>
-                </div>
-                <div class="info-row">
-                    <span class="ir-label">Especie</span>
-                    <span class="ir-value">{{ $honorario->especie ?? '—' }}</span>
-                </div>
-                <div class="info-row">
-                    <span class="ir-label">Raza</span>
-                    <span class="ir-value">{{ $honorario->raza ?? '—' }}</span>
-                </div>
-                <div class="info-row">
-                    <span class="ir-label">Edad</span>
-                    <span class="ir-value">{{ $honorario->edad ? $honorario->edad . ' años' : '—' }}</span>
-                </div>
-            </div>
-        </div>
-
-        {{-- Honorario --}}
-        <div class="info-panel">
-            <div class="info-panel-header">📋 Datos del Honorario</div>
-            <div class="info-panel-body">
-                <div class="info-row">
-                    <span class="ir-label">Fecha de Ingreso</span>
-                    <span class="ir-value">{{ \Carbon\Carbon::parse($honorario->fecha_ingreso)->format('d/m/Y') }}</span>
-                </div>
-                <div class="info-row">
-                    <span class="ir-label">Fecha de Corte</span>
-                    <span class="ir-value">
-                        {{ $honorario->fecha_corte
-                            ? \Carbon\Carbon::parse($honorario->fecha_corte)->format('d/m/Y')
-                            : '—' }}
-                    </span>
-                </div>
-                <div class="info-row">
-                    <span class="ir-label">Estado</span>
-                    <span class="ir-value">
-                        <span class="status-badge status-{{ strtolower($honorario->estado) }}">
-                            {{ $honorario->estado }}
-                        </span>
-                    </span>
-                </div>
-            </div>
-        </div>
-
-        {{-- Hospitalización --}}
-        <div class="info-panel">
-            <div class="info-panel-header">🏥 Hospitalización Relacionada</div>
-            <div class="info-panel-body">
-                @if($honorario->hospitalizacion_fecha)
-                    <div class="info-row">
-                        <span class="ir-label">Fecha de Ingreso</span>
-                        <span class="ir-value">{{ \Carbon\Carbon::parse($honorario->hospitalizacion_fecha)->format('d/m/Y H:i') }}</span>
-                    </div>
-                @else
-                    <p style="color:#94a3b8; font-size:14px; margin:0; text-align:center; padding: 10px 0;">
-                        Sin hospitalización asociada
-                    </p>
-                @endif
-            </div>
-        </div>
-
+    <div class="table-container">
+      <table class="data-table">
+        <thead><tr><th>Concepto</th><th class="num">Cantidad</th><th class="num">Precio unitario</th><th class="num">Importe</th><th class="num">Pagado</th><th>Estado</th></tr></thead>
+        <tbody>
+          @foreach ($detallesConEstado as $detalle)
+            <tr>
+              <td class="dato">{{ $detalle->concepto }}</td>
+              <td class="num">{{ $detalle->cantidad }}</td>
+              <td class="num">${{ number_format($detalle->precio_unitario, 2) }}</td>
+              <td class="num"><strong>${{ number_format($detalle->importe, 2) }}</strong></td>
+              <td class="num">${{ number_format($detalle->monto_pagado ?? 0, 2) }}@if ($detalle->saldo_concepto > 0)<br><small>resta ${{ number_format($detalle->saldo_concepto, 2) }}</small>@endif</td>
+              <td><span class="status-badge status-{{ strtolower($detalle->estado_pago) }}">{{ $detalle->estado_pago }}</span>@if ($detalle->fecha_pago)<br><small>{{ $fecha($detalle->fecha_pago) }}</small>@endif</td>
+            </tr>
+          @endforeach
+        </tbody>
+      </table>
     </div>
+  </div>
 
-    {{-- Tabla de conceptos --}}
-    <div class="section-card">
-        <div class="section-card-header">📝 Conceptos del Honorario</div>
-        <table class="conceptos-table">
-            <thead>
-                <tr>
-                    <th>Concepto</th>
-                    <th class="td-center">Cantidad</th>
-                    <th class="td-right">Precio Unit.</th>
-                    <th class="td-right">Importe</th>
-                    <th class="td-right">Pagado</th>
-                    <th class="td-center">Estado</th>
-                </tr>
-            </thead>
-            <tbody>
-                @foreach($detallesConEstado as $detalle)
-                <tr>
-                    <td>{{ $detalle->concepto }}</td>
-                    <td class="td-center">{{ $detalle->cantidad }}</td>
-                    <td class="td-right">${{ number_format($detalle->precio_unitario, 2) }}</td>
-                    <td class="td-right">${{ number_format($detalle->importe, 2) }}</td>
-                    <td class="td-right">
-                        ${{ number_format($detalle->monto_pagado ?? 0, 2) }}
-                        @if($detalle->saldo_concepto > 0)
-                            <br><small style="color:#94a3b8;">resta ${{ number_format($detalle->saldo_concepto, 2) }}</small>
-                        @endif
-                    </td>
-                    <td class="td-center">
-                        <span class="status-badge status-{{ strtolower($detalle->estado_pago) }}">
-                            {{ $detalle->estado_pago }}
-                        </span>
-                        @if($detalle->fecha_pago)
-                            <br><small style="color:#94a3b8;">{{ \Carbon\Carbon::parse($detalle->fecha_pago)->format('d/m/Y') }}</small>
-                        @endif
-                    </td>
-                </tr>
-                @endforeach
-            </tbody>
-        </table>
-
-        {{-- Resumen de conceptos --}}
-        <div class="resumen-conceptos">
-            @if($conceptosPagados > 0)
-                <span class="rc-item"><span class="rc-dot rc-dot-pagado"></span>{{ $conceptosPagados }} pagado(s)</span>
-            @endif
-            @if($conceptosParciales > 0)
-                <span class="rc-item"><span class="rc-dot rc-dot-parcial"></span>{{ $conceptosParciales }} parcial(es)</span>
-            @endif
-            @if($conceptosPendientes > 0)
-                <span class="rc-item"><span class="rc-dot rc-dot-pendiente"></span>{{ $conceptosPendientes }} pendiente(s)</span>
-            @endif
-        </div>
-
-        {{-- Totales --}}
-        <div class="totals-box">
-            <div class="tb-row">
-                <span>Subtotal</span>
-                <span>${{ number_format($honorario->subtotal, 2) }}</span>
-            </div>
-            <div class="tb-row tb-pagado">
-                <span>Total Pagado</span>
-                <span>${{ number_format($totalPagadoReal, 2) }}</span>
-            </div>
-            <div class="tb-row tb-saldo {{ $saldoPendiente <= 0 ? 'pagado' : '' }}">
-                <span>Saldo Pendiente</span>
-                <span>${{ number_format(max($saldoPendiente, 0), 2) }}</span>
-            </div>
-        </div>
+  <div class="panel-card">
+    <div class="panel-header"><h3 class="panel-title">Historial de Pagos</h3></div>
+    <div class="table-container">
+      <table class="data-table">
+        <thead><tr><th>Fecha</th><th>Método</th><th>Observaciones</th><th class="num">Monto</th></tr></thead>
+        <tbody>
+          @forelse ($pagos as $pago)
+            <tr>
+              <td>{{ $fecha($pago->fecha_pago, 'd/m/Y H:i') }}</td>
+              <td>{{ ucfirst($pago->metodo_pago ?? '—') }}</td>
+              <td>{{ $pago->observaciones ?? '—' }}</td>
+              <td class="num"><strong>${{ number_format($pago->monto, 2) }}</strong></td>
+            </tr>
+          @empty
+            <tr><td colspan="4" class="empty-state">Sin pagos registrados aún</td></tr>
+          @endforelse
+        </tbody>
+      </table>
     </div>
-
-    {{-- Historial de pagos --}}
-    <div class="section-card">
-        <div class="section-card-header">💳 Historial de Pagos</div>
-        @if($pagos->count() > 0)
-            <table class="pagos-table">
-                <thead>
-                    <tr>
-                        <th>#</th>
-                        <th>Fecha</th>
-                        <th class="td-right">Monto</th>
-                        <th class="td-center">Método</th>
-                        <th>Observaciones</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    @foreach($pagos as $i => $pago)
-                    <tr>
-                        <td style="color:#94a3b8;">{{ $i + 1 }}</td>
-                        <td>{{ \Carbon\Carbon::parse($pago->fecha_pago)->format('d/m/Y H:i') }}</td>
-                        <td class="td-right" style="color:#059669; font-weight:600;">
-                            ${{ number_format($pago->monto, 2) }}
-                        </td>
-                        <td class="td-center">
-                            <span class="status-badge">
-                                {{ ucfirst($pago->metodo_pago ?? 'N/A') }}
-                            </span>
-                        </td>
-                        <td style="color:#64748b;">{{ $pago->observaciones ?? '—' }}</td>
-                    </tr>
-                    @endforeach
-                </tbody>
-            </table>
-        @else
-            <div class="empty-pagos">Sin pagos registrados aún</div>
-        @endif
-    </div>
-
-</div>
+  </div>
 </section>
 
 <!-- Modal de edición de honorario -->
@@ -479,7 +145,6 @@
                                class="form-control" value="{{ date('Y-m-d') }}"
                                min="{{ date('Y-m-d') }}" readonly tabindex="-1"
                                onkeydown="return false" onpaste="return false"
-                               style="background-color:#f1f5f9; cursor:not-allowed;"
                                title="La fecha de ingreso se registra automáticamente con la fecha actual" required>
                         <small class="form-text text-muted">Se registra automáticamente con la fecha actual</small>
                     </div>
@@ -533,7 +198,7 @@
                                 </div>
                                 <div class="form-group form-group-actions">
                                     <button type="button" class="btn-danger btn-small"
-                                            onclick="eliminarDetalle(this)" style="margin-top:25px;">
+                                            onclick="eliminarDetalle(this)">
                                         ×
                                     </button>
                                 </div>
@@ -556,16 +221,14 @@
 </div>
 
 <!-- Modal de pago (autocontenido, carga datos vía AJAX) -->
-<div id="modal-pago-show" class="modal" style="display:none; position:fixed; inset:0; z-index:1000;
-     background:rgba(0,0,0,.45); align-items:center; justify-content:center;">
-    <div class="modal-content" style="position:relative; z-index:1001; width:100%; max-width:520px;
-         background:#fff; border-radius:12px; overflow:hidden; box-shadow:0 20px 60px rgba(0,0,0,.2);">
+<div id="modal-pago-show" class="modal">
+    <div class="modal-content">
         <div class="modal-header">
             <h3>Registrar Pago</h3>
             <button class="modal-close" onclick="cerrarModalPagoShow()">&times;</button>
         </div>
         <div class="modal-body">
-            <div id="info-pago-show" class="info-card" style="margin-bottom:20px;"></div>
+            <div id="info-pago-show" class="form-section"></div>
             <form id="form-pago-show">
                 @csrf
                 <input type="hidden" id="show-pago-id" name="id_honorario">
@@ -609,7 +272,7 @@
         document.getElementById('form-pago-show').reset();
         window.erroresFormulario.limpiar(document.getElementById('form-pago-show'));
         document.getElementById('show-pago-id').value = idHonorario;
-        document.getElementById('info-pago-show').innerHTML = '<p style="color:#64748b;font-size:13px;">Cargando información...</p>';
+        document.getElementById('info-pago-show').innerHTML = '<p class="panel-texto">Cargando información...</p>';
 
         fetch(`/recepcion/honorarios/${idHonorario}/info-pago`, {
             headers: { Accept: 'application/json', 'X-Requested-With': 'XMLHttpRequest', 'X-CSRF-TOKEN': csrfToken }
@@ -625,7 +288,7 @@
                     <div><strong>Mascota:</strong> ${escaparHtml(h.mascota_nombre)}<br>
                          <strong>Propietario:</strong> ${escaparHtml(h.propietario_nombre)}</div>
                     <div><strong>Subtotal:</strong> $${parseFloat(h.subtotal).toFixed(2)}<br>
-                         <strong style="color:#dc2626;">Saldo pendiente:</strong>
+                         <strong>Saldo pendiente:</strong>
                          $${parseFloat(h.saldo_pendiente).toFixed(2)}</div>
                 </div>`;
         })

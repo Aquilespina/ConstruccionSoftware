@@ -7,29 +7,24 @@
 @endpush
 @section('content')
 <section id="mod-citas" class="module active">
-    <div class="module-header">
-        <h2 class="module-title">Gestión de Citas</h2>
-        <div class="module-actions">
-            <button class="btn-primary" id="btn-nueva-cita">
-                <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                    <line x1="12" y1="5" x2="12" y2="19"></line>
-                    <line x1="5" y1="12" x2="19" y2="12"></line>
-                </svg>
-                Nueva Cita
-            </button>
-            <button class="btn-secondary" onclick="abrirCalendario()">
-                <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                    <rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect>
-                    <line x1="16" y1="2" x2="16" y2="6"></line>
-                    <line x1="8" y1="2" x2="8" y2="6"></line>
-                    <line x1="3" y1="10" x2="21" y2="10"></line>
-                </svg>
-                Calendario
-            </button>
-        </div>
-    </div>
+  <x-encabezado titulo="Gestión de Citas" texto="Agenda médica diaria, confirmación de asistencia y control de consultas.">
+    <button type="button" class="btn-primary" id="btn-nueva-cita"><x-icono n="add_circle" /> Nueva Cita</button>
+    <a class="btn-outline" href="{{ route('citas.calendario') }}"><x-icono n="calendar_month" /> Calendario</a>
+  </x-encabezado>
+
+  <div class="stats-grid">
+    <x-indicador titulo="Citas de hoy" icono="calendar_today" :valor="$indicadores['hoy']" />
+    <x-indicador titulo="Próximas programadas" icono="event_upcoming" :valor="$indicadores['proximas']" />
+    <x-indicador titulo="Profesionales activos" icono="stethoscope" :valor="$indicadores['profesionales']" />
+  </div>
+
     
-    <div class="filters-bar">
+    <div class="citas-tabs" data-active-tab="hoy">
+    @foreach ($listas as $clave => [$titulo, $icono, $citas])
+      <button type="button" class="tab-button {{ $loop->first ? 'active' : '' }}" data-tab="{{ $clave }}"><x-icono :n="$icono" /> {{ $titulo }} ({{ $citas->count() }})</button>
+    @endforeach
+  </div>
+  <div class="filters-bar">
         <div class="search-filter">
             <input type="text" placeholder="Buscar citas..." class="search-input" id="search-citas">
         </div>
@@ -50,169 +45,36 @@
                         </select>
         </div>
     </div>
-    
-    <div class="citas-tabs" data-active-tab="hoy">
-        <button class="tab-button active" data-tab="hoy">
-            <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                <circle cx="12" cy="12" r="10"></circle>
-                <polyline points="12 6 12 12 16 14"></polyline>
-            </svg>
-            Hoy
-        </button>
-        <button class="tab-button" data-tab="proximas">
-            <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                <rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect>
-                <line x1="16" y1="2" x2="16" y2="6"></line>
-                <line x1="8" y1="2" x2="8" y2="6"></line>
-                <line x1="3" y1="10" x2="21" y2="10"></line>
-            </svg>
-            Próximas
-        </button>
-        <button class="tab-button" data-tab="pasadas">
-            <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                <path d="M21 7.5V6a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h3.5"></path>
-                <path d="M16 2v4"></path>
-                <path d="M8 2v4"></path>
-                <path d="M3 10h5"></path>
-                <path d="M17.5 17.5 16 16.25V14"></path>
-                <path d="M22 16a6 6 0 1 1-12 0 6 6 0 0 1 12 0Z"></path>
-            </svg>
-            Pasadas
-        </button>
-        <button class="tab-button" data-tab="todas">
-            <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                <rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect>
-                <line x1="16" y1="2" x2="16" y2="6"></line>
-                <line x1="8" y1="2" x2="8" y2="6"></line>
-                <line x1="3" y1="10" x2="21" y2="10"></line>
-            </svg>
-            Todas
-        </button>
-    </div>
-    
-    <div class="citas-content">
-        <div class="citas-list-container" id="citas-hoy-content">
-            @forelse(($citasHoy ?? []) as $cita)
-            <div class="cita-item" data-estado="{{ $cita->estado }}" data-medico-rfc="{{ $cita->rfc_profesional }}">
-                <div class="cita-time">{{ substr($cita->horario,0,5) }}</div>
-                <div class="cita-info">
-                    <div class="cita-paciente">{{ $cita->nombre_mascota ?? ($cita->mascota->nombre ?? 'Mascota') }}</div>
-                    <div class="cita-propietario">
-                        <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                            <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path>
-                            <circle cx="12" cy="7" r="4"></circle>
-                        </svg>
-                        {{ $cita->mascota->propietario->nombre ?? '—' }}
-                    </div>
-                    <div class="cita-motivo">{{ $cita->tipo_servicio ?? $cita->tipo_cita }}</div>
-                    <div class="cita-medico">
-                        <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                            <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path>
-                            <circle cx="12" cy="7" r="4"></circle>
-                        </svg>
-                        {{ $cita->nombre_medico ?? ($cita->profesional->nombre ?? '—') }}
-                    </div>
-                </div>
-                <div class="cita-actions">
-                    @php
-                        $statusClass = [
-                            'Programada' => 'status-pending',
-                            'Completada' => 'status-completed',
-                            'Cancelada' => 'status-cancelled'
-                        ][$cita->estado] ?? 'status-pending';
-                    @endphp
-                    <span class="status-badge {{ $statusClass }}">{{ $cita->estado }}</span>
-                    <button type="button" class="btn-outline btn-small" onclick="verCita({{ $cita->id_cita }})">Ver</button>
-                    <button type="button" class="btn-secondary btn-small" onclick="editarCita({{ $cita->id_cita }})">Editar</button>
-                    @if($cita->estado === 'Programada')
-                    <button type="button" class="btn-primary btn-small" onclick="completarCita({{ $cita->id_cita }})">Completar</button>
-                    <button type="button" class="btn-danger btn-small" onclick="cancelarCita({{ $cita->id_cita }})">Cancelar</button>
-                    @endif
-                </div>
+  <div class="bloque">
+    @foreach ($listas as $clave => [$titulo, $icono, $citas])
+      <div class="citas-list-container" id="citas-{{ $clave }}-content" @if (! $loop->first) style="display: none;" @endif>
+        @forelse ($citas as $cita)
+          <article class="cita-item" data-estado="{{ $cita->estado }}" data-medico-rfc="{{ $cita->rfc_profesional }}">
+            <div class="cita-time">{{ substr((string) $cita->horario, 0, 5) }}<small>{{ $cita->fecha->isToday() ? 'Hoy' : $cita->fecha->format('d/m/Y') }}</small></div>
+            <div class="cita-info">
+              <div class="fila-titulo"><span class="cita-paciente">{{ $cita->mascota->nombre ?? 'Mascota' }}</span> <span class="etiqueta cita-motivo">{{ implode(' · ', array_filter([$cita->tipo_cita, $cita->tipo_servicio])) }}</span></div>
+              <div class="cita-detalle">
+                <span class="cita-propietario"><x-icono n="person" /> {{ $cita->mascota->propietario->nombre ?? '—' }}</span>
+                <span class="cita-medico"><x-icono n="stethoscope" /> {{ $cita->profesional->nombre ?? '—' }}</span>
+              </div>
             </div>
-            @empty
-            <div class="empty-state">
-                <svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round">
-                    <rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect>
-                    <line x1="16" y1="2" x2="16" y2="6"></line>
-                    <line x1="8" y1="2" x2="8" y2="6"></line>
-                    <line x1="3" y1="10" x2="21" y2="10"></line>
-                </svg>
-                <p>No hay citas para hoy</p>
+            <div class="cita-actions">
+              <span class="status-badge {{ ['Completada' => 'status-completed', 'Cancelada' => 'status-cancelled'][$cita->estado] ?? 'status-pending' }}">{{ $cita->estado }}</span>
+              @if ($cita->estado === 'Programada' && ! $cita->fecha->isAfter(today()))
+                <button type="button" class="btn-primary btn-small" onclick="completarCita({{ $cita->id_cita }})"><x-icono n="check_circle" /> Completar</button>
+              @endif
+              <button type="button" class="btn-outline btn-small" onclick="verCita({{ $cita->id_cita }})"><x-icono n="visibility" /> Ver / Editar</button>
+              @if ($cita->estado === 'Programada')
+                <button type="button" class="btn-danger btn-small" onclick="cancelarCita({{ $cita->id_cita }})" title="Cancelar cita" aria-label="Cancelar la cita de {{ $cita->mascota->nombre ?? 'la mascota' }}"><x-icono n="close" /></button>
+              @endif
             </div>
-            @endforelse
-        </div>
-
-        <div class="citas-list-container" id="citas-proximas-content" style="display: none;">
-            @forelse(($citasProximas ?? []) as $cita)
-            <div class="cita-item" data-estado="{{ $cita->estado }}" data-medico-rfc="{{ $cita->rfc_profesional }}">
-                <div class="cita-time">{{ $cita->fecha->format('Y-m-d') }} {{ substr($cita->horario,0,5) }}</div>
-                <div class="cita-info">
-                    <div class="cita-paciente">{{ $cita->nombre_mascota ?? ($cita->mascota->nombre ?? 'Mascota') }}</div>
-                    <div class="cita-medico">{{ $cita->nombre_medico ?? ($cita->profesional->nombre ?? '—') }}</div>
-                </div>
-                <div class="cita-actions">
-                    @php
-                        $statusClass = [
-                            'Programada' => 'status-pending',
-                            'Completada' => 'status-completed',
-                            'Cancelada' => 'status-cancelled'
-                        ][$cita->estado] ?? 'status-pending';
-                    @endphp
-                    <span class="status-badge {{ $statusClass }}">{{ $cita->estado }}</span>
-                    <button type="button" class="btn-outline btn-small" onclick="verCita({{ $cita->id_cita }})">Ver</button>
-                    <button type="button" class="btn-secondary btn-small" onclick="editarCita({{ $cita->id_cita }})">Editar</button>
-                </div>
-            </div>
-            @empty
-            <div class="empty-state">
-                <p>No hay citas próximas programadas</p>
-            </div>
-            @endforelse
-        </div>
-
-        <div class="citas-list-container" id="citas-pasadas-content" style="display: none;">
-            @forelse(($citasPasadas ?? []) as $cita)
-            <div class="cita-item" data-estado="{{ $cita->estado }}" data-medico-rfc="{{ $cita->rfc_profesional }}">
-                <div class="cita-time">{{ $cita->fecha->format('Y-m-d') }} {{ substr($cita->horario,0,5) }}</div>
-                <div class="cita-info">
-                    <div class="cita-paciente">{{ $cita->nombre_mascota ?? ($cita->mascota->nombre ?? 'Mascota') }}</div>
-                    <div class="cita-medico">{{ $cita->nombre_medico ?? ($cita->profesional->nombre ?? '—') }}</div>
-                </div>
-                <div class="cita-actions">
-                    <span class="status-badge {{ ['Completada' => 'status-completed', 'Cancelada' => 'status-cancelled'][$cita->estado] ?? 'status-pending' }}">{{ $cita->estado }}</span>
-                    <button type="button" class="btn-outline btn-small" onclick="verCita({{ $cita->id_cita }})">Ver</button>
-                    <button type="button" class="btn-secondary btn-small" onclick="editarCita({{ $cita->id_cita }})">Editar</button>
-                </div>
-            </div>
-            @empty
-            <div class="empty-state">
-                <p>No hay citas pasadas para mostrar</p>
-            </div>
-            @endforelse
-        </div>
-
-        <div class="citas-list-container" id="citas-todas-content" style="display: none;">
-            @forelse(($citasTodas ?? []) as $cita)
-            <div class="cita-item" data-estado="{{ $cita->estado }}" data-medico-rfc="{{ $cita->rfc_profesional }}">
-                <div class="cita-time">{{ $cita->fecha->format('Y-m-d') }} {{ substr($cita->horario,0,5) }}</div>
-                <div class="cita-info">
-                    <div class="cita-paciente">{{ $cita->nombre_mascota ?? ($cita->mascota->nombre ?? 'Mascota') }}</div>
-                    <div class="cita-medico">{{ $cita->nombre_medico ?? ($cita->profesional->nombre ?? '—') }}</div>
-                </div>
-                <div class="cita-actions">
-                    <span class="status-badge {{ ['Completada' => 'status-completed', 'Cancelada' => 'status-cancelled'][$cita->estado] ?? 'status-pending' }}">{{ $cita->estado }}</span>
-                    <button type="button" class="btn-outline btn-small" onclick="verCita({{ $cita->id_cita }})">Ver</button>
-                    <button type="button" class="btn-secondary btn-small" onclick="editarCita({{ $cita->id_cita }})">Editar</button>
-                </div>
-            </div>
-            @empty
-            <div class="empty-state">
-                <p>No hay citas para mostrar</p>
-            </div>
-            @endforelse
-        </div>
-    </div>
+          </article>
+        @empty
+          <div class="empty-state"><x-icono n="calendar_month" /> No hay citas en esta lista</div>
+        @endforelse
+      </div>
+    @endforeach
+  </div>
 
     <!-- Modal para nueva/editar cita -->
     <div id="modal-cita" class="modal" style="display: none;">
@@ -413,47 +275,16 @@
         </div>
     </div>
 
-    <!-- Modal calendario mensual -->
-    <div id="modal-calendario-citas" class="modal" style="display: none;">
-        <div class="modal-content modal-calendario-content">
-            <div class="modal-header">
-                <div>
-                    <h3>Calendario de Citas</h3>
-                    <p class="detail-subtitle" id="calendario-hoy-label">Hoy: —</p>
-                </div>
-                <button type="button" class="modal-close">&times;</button>
-            </div>
-            <div class="modal-body">
-                <div class="calendario-toolbar">
-                    <button type="button" class="btn-icon" id="btn-calendario-anterior" aria-label="Mes anterior">
-                        <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"></polyline></svg>
-                    </button>
-                    <h4 id="calendario-mes-titulo" class="calendario-mes-titulo">—</h4>
-                    <button type="button" class="btn-icon" id="btn-calendario-siguiente" aria-label="Mes siguiente">
-                        <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"></polyline></svg>
-                    </button>
-                </div>
-                <div id="calendario-grid" class="calendario-grid"></div>
-                <div id="calendario-dia-detalle" class="calendario-dia-detalle" style="display: none;">
-                    <h4 id="calendario-dia-titulo" class="calendario-dia-titulo">—</h4>
-                    <div id="calendario-dia-lista" class="calendario-dia-lista"></div>
-                </div>
-            </div>
-            <div class="modal-footer">
-                <button type="button" class="btn-secondary" id="btn-cerrar-calendario">Cerrar</button>
-            </div>
-        </div>
-    </div>
+    
+
 </section>
 
 <script>
 window.CITAS_CONFIG = {
     baseUrl: @json(url('recepcion/citas')),
     storeUrl: @json(route('citas.store')),
-    calendarioUrl: @json(route('citas.calendario')),
     hoy: @json(now()->format('Y-m-d')),
-    horario: @json($horarioClinica),
-    citasCalendario: @json($citasCalendario ?? [])
+    horario: @json($horarioClinica)
 };
 </script>
 <script src="{{ asset('js/recepcion/form-validation.js') }}?v={{ filemtime(public_path('js/recepcion/form-validation.js')) }}"></script>

@@ -6,32 +6,21 @@
 @endpush
 @section('content')
 <section id="mod-propietarios" class="module active">
-  <div class="module-header">
-    <h2 class="module-title">Gestión de Propietarios</h2>
-    <div class="module-actions">
-      <button class="btn-primary" id="btn-nuevo-propietario">
-        <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-          <line x1="12" y1="5" x2="12" y2="19"></line>
-          <line x1="5" y1="12" x2="19" y2="12"></line>
-        </svg>
-        Nuevo Propietario
-      </button>
-      <button class="btn-secondary"
-              type="button"
-              onclick="window.location.href='{{ route('propietarios.exportar') }}'">
-        <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-          <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
-          <polyline points="7 10 12 15 17 10"></polyline>
-          <line x1="12" y1="15" x2="12" y2="3"></line>
-        </svg>
-        Exportar
-      </button>
-    </div>
+  <x-encabezado titulo="Gestión de Propietarios" texto="Clientes de la clínica, sus datos de contacto y su estado.">
+    <button type="button" class="btn-primary" id="btn-nuevo-propietario"><x-icono n="add_circle" /> Nuevo Propietario</button>
+    <button type="button" class="btn-outline" onclick="window.location.href='{{ route('propietarios.exportar') }}'"><x-icono n="download" /> Exportar</button>
+  </x-encabezado>
+
+  <div class="stats-grid">
+    <x-indicador titulo="Propietarios" icono="group" :valor="$propietarios->count()" />
+    <x-indicador titulo="Activos" icono="check_circle" :valor="$propietarios->where('estado', 1)->count()" />
+    <x-indicador titulo="Nuevos este mes" icono="person_add" tono="azul" :valor="$propietarios->filter(fn ($p) => $p->fecha_registro && \Carbon\Carbon::parse($p->fecha_registro)->isCurrentMonth())->count()" />
   </div>
+
   
   <div class="filters-bar">
     <div class="search-filter">
-      <input type="text" placeholder="Buscar propietario o mascota " class="search-input" id="search-propietarios">
+      <input type="text" placeholder="Buscar propietario o mascota..." class="search-input" id="search-propietarios">
     </div>
     <div class="filter-actions">
       <select class="filter-select" id="filter-estado-propietarios">
@@ -255,9 +244,7 @@
         readonly></textarea>
 </div>
 
-            <hr>
-
-            <h4>Mascotas Registradas</h4>
+            <h4 class="section-title" style="margin-top: 1.25rem">Mascotas Registradas</h4>
 
             <table class="data-table">
                 <thead>

@@ -1,12 +1,10 @@
         <!-- Finanzas Module -->
         <section id="mod-finanzas" class="module">
-          <div class="module-header">
-            <h2 class="module-title">Finanzas</h2>
-            <div class="module-actions">
-              <input type="month" id="finanzasMes" class="form-control" value="{{ now()->format('Y-m') }}" aria-label="Mes" required>
-              <button type="button" class="btn-primary" data-mostrar="finanzasForm">Nueva Transacción</button>
-            </div>
-          </div>
+  <x-encabezado titulo="Finanzas" texto="Pagos de honorarios, otros ingresos y gastos del mes.">
+    <input type="month" id="finanzasMes" class="form-control" value="{{ now()->format('Y-m') }}" aria-label="Mes" required>
+    <button type="button" class="btn-primary" data-mostrar="finanzasForm"><x-icono n="add_circle" /> Nueva Transacción</button>
+  </x-encabezado>
+
           <form id="finanzasForm" class="form-section" hidden>
             <h3 class="form-section-title">Nueva Transacción</h3>
             <p class="ayuda">Los pagos de honorarios se suman solos; aquí se registran los gastos y otros ingresos.</p>
@@ -30,17 +28,14 @@
               <button type="button" class="btn-secondary" data-ocultar="finanzasForm">Cancelar</button>
             </div>
           </form>
-          <div class="stats-grid" style="margin-bottom: 24px;">
-            @foreach ([['Ingresos del Mes', '💰', 'icon-green', 'ingresos'], ['Gastos del Mes', '💸', 'icon-red', 'gastos'], ['Balance Neto', '📊', 'icon-blue', 'balance']] as [$titulo, $icono, $color, $clave])
-              <div class="stat-card">
-                <div class="stat-header"><h3 class="stat-title">{{ $titulo }}</h3><div class="stat-icon {{ $color }}">{{ $icono }}</div></div>
-                <div class="stat-value" data-total="{{ $clave }}">—</div>
-              </div>
-            @endforeach
-          </div>
+          <div class="stats-grid">
+    <x-indicador titulo="Ingresos del mes" icono="trending_up" data-total="ingresos" />
+    <x-indicador titulo="Gastos del mes" icono="trending_down" tono="rojo" data-total="gastos" />
+    <x-indicador titulo="Balance neto" icono="account_balance_wallet" tono="azul" data-total="balance" />
+  </div>
           <div class="table-container">
             <table class="data-table">
-              <thead><tr><th>Fecha</th><th>Concepto</th><th>Categoría</th><th>Monto</th><th>Tipo</th><th>Registrado por</th><th>Acciones</th></tr></thead>
+              <thead><tr><th>Fecha</th><th>Concepto</th><th>Categoría</th><th class="num">Monto</th><th>Tipo</th><th>Registrado por</th><th>Acciones</th></tr></thead>
               <tbody id="finanzasTabla"></tbody>
             </table>
           </div>

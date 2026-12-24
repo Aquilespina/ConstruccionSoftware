@@ -57,6 +57,10 @@ document.addEventListener('DOMContentLoaded', () => {
             const elegida = filtro.value;
             filtro.replaceChildren(new Option('Registradas por cualquier persona', ''), ...personas.map((p) => new Option(p, p)));
             filtro.value = personas.includes(elegida) ? elegida : '';
+            const mes = new Date().toLocaleDateString('sv-SE').slice(0, 7);
+            $('mascotasTotal').textContent = mascotas.length;
+            $('mascotasActivas').textContent = mascotas.filter((m) => m.estado === 'activo').length;
+            $('mascotasNuevas').textContent = mascotas.filter((m) => String(m.fecha_registro ?? '').startsWith(mes)).length;
             pintarMascotas();
         });
     }
@@ -70,7 +74,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
         $('mascotasTabla').innerHTML = visibles.map((m) => `
             <tr>
-                <td>${e(m.nombre)}</td>
+                <td><span class="dato">${e(m.nombre)}</span></td>
                 <td>${e(m.especie || '—')}</td>
                 <td>${e(m.raza || '—')}</td>
                 <td>${e(m.propietario || '—')}</td>
@@ -163,7 +167,7 @@ document.addEventListener('DOMContentLoaded', () => {
                     <td>${fecha(m.fecha)}</td>
                     <td>${e(m.concepto)}</td>
                     <td>${e(m.categoria)}</td>
-                    <td>${moneda(m.monto)}</td>
+                    <td class="num"><span class="dato">${moneda(m.monto)}</span></td>
                     <td>${m.tipo === 'ingreso' ? insignia('Ingreso', 'active') : insignia('Gasto', 'inactive')}</td>
                     <td>${e(m.registrado_por || '—')}</td>
                     <td>${m.id ? `<button type="button" class="btn-danger" data-eliminar="${Number(m.id)}">Eliminar</button>` : '<a class="btn-outline" href="/admin/honorarios">Ver</a>'}</td>
@@ -196,13 +200,17 @@ document.addEventListener('DOMContentLoaded', () => {
     async function cargarInventario() {
         await ejecutar(null, async () => {
             productos = await pedir('/admin/inventario');
+            const activos = productos.filter((p) => p.activo);
+            $('inventarioActivos').textContent = activos.length;
+            $('inventarioBajo').textContent = activos.filter((p) => p.stock <= p.stock_minimo).length;
+            $('inventarioValor').textContent = moneda(activos.reduce((suma, p) => suma + p.stock * p.precio, 0));
             $('inventarioTabla').innerHTML = productos.map((p) => {
                 const estado = !p.activo ? insignia('Inactivo', 'inactive')
                     : p.stock <= p.stock_minimo ? insignia('Stock bajo', 'pending') : insignia('Disponible', 'active');
                 const id = Number(p.id_producto);
                 return `
                 <tr>
-                    <td>${e(p.nombre)}</td>
+                    <td><span class="dato">${e(p.nombre)}</span></td>
                     <td>${e(p.categoria)}</td>
                     <td>${Number(p.stock)}</td>
                     <td>${Number(p.stock_minimo)}</td>
@@ -282,15 +290,75 @@ document.addEventListener('DOMContentLoaded', () => {
     });
 
     // ── Reportes ─────────────────────────────────────────────────────
+    const periodoValido = () => {
+        const [desde, hasta] = [$('repDesde').value, $('repHasta').value];
+        return desde && hasta && desde <= hasta ? `desde=${desde}&hasta=${hasta}` : null;
+    };
+    const avisoPeriodo = () => avisar('Elige un período válido: la fecha final no puede ser anterior a la inicial.', 'error');
+
     document.querySelectorAll('[data-reporte]').forEach((enlace) => enlace.addEventListener('click', (ev) => {
         ev.preventDefault();
-        const desde = $('repDesde').value;
-        const hasta = $('repHasta').value;
-        if (!desde || !hasta || desde > hasta) {
-            avisar('Elige un período válido: la fecha final no puede ser anterior a la inicial.', 'error');
-            return;
-        }
-        window.location.href = `/admin/reportes/${enlace.dataset.reporte}?desde=${desde}&hasta=${hasta}`;
+        const periodo = periodoValido();
+        if (!periodo) return avisoPeriodo();
+        window.location.href = `/admin/reportes/${enlace.dataset.reporte}?${periodo}`;
+    }));
+
+    const barra = (texto, valor, maximo, { cifra = valor, tono = 'marca', minimo = null } = {}) => `
+        <div class="barra">
+            <div class="barra-texto"><span>${e(texto)}</span><span class="mono">${e(cifra)}</span></div>
+            <div class="barra-fondo"><span class="barra-valor tono-${tono}" style="width:${maximo ? Math.min(100, (valor / maximo) * 100) : 0}%"></span>${minimo === null ? '' : `<span class="barra-minimo" style="left:${Math.min(100, (minimo / maximo) * 100)}%"></span>`}</div>
+        </div>`;
+    const barras = (datos, vacio) => {
+        const filas = Object.entries(datos);
+        const maximo = Math.max(...filas.map(([, v]) => v), 1);
+        return filas.map(([k, v]) => barra(k, v, maximo)).join('') || `<p class="empty-state">${e(vacio)}</p>`;
+    };
+
+    async function cargarReportes() {
+        const periodo = periodoValido();
+        if (!periodo) return avisoPeriodo();
+        await ejecutar(null, async () => {
+            const r = await pedir(`/admin/reportes/resumen?${periodo}`);
+            if (periodo !== periodoValido()) return;
+            const suma = (datos) => Object.values(datos).reduce((a, b) => a + b, 0);
+            const cifras = {
+                consultas: r.consultas.total, balance: moneda(r.finanzas.balance), alertas: r.inventario.alertas,
+                procedimientos: suma(r.procedimientos), usuarios: suma(r.usuarios), ingresos: moneda(r.finanzas.ingresos), medicos: suma(r.medicos),
+            };
+            document.querySelectorAll('[data-cifra]').forEach((el) => { el.textContent = cifras[el.dataset.cifra]; });
+
+            window.graficas.lineas($('repConsultas'), r.consultas.dias.map((d) => d.dia), [
+                { nombre: 'Consultas y otras', color: 'var(--serie-1)', valores: r.consultas.dias.map((d) => d.general) },
+                { nombre: 'Urgencias', color: 'var(--serie-2)', valores: r.consultas.dias.map((d) => d.urgencias) },
+            ]);
+            window.graficas.barras($('repFinanzas'), r.finanzas.meses.map((m) => m.mes), [
+                { nombre: 'Ingresos', color: 'var(--serie-2)', valores: r.finanzas.meses.map((m) => m.ingresos) },
+                { nombre: 'Gastos', color: 'var(--serie-gasto)', valores: r.finanzas.meses.map((m) => m.gastos) },
+            ], { antes: '$' });
+            $('repUsuarios').innerHTML = barras(r.usuarios, 'No hay usuarios');
+            $('repMedicos').innerHTML = barras(r.medicos, 'Sin consultas completadas en el período');
+            $('repProcedimientos').innerHTML = barras(r.procedimientos, 'Sin atenciones completadas en el período');
+            $('repInventario').innerHTML = r.inventario.productos.map((p) => {
+                const bajo = p.stock <= p.stock_minimo;
+                return barra(p.nombre, p.stock, Math.max(p.stock, p.stock_minimo * 2, 1), {
+                    cifra: `${p.stock} uds. (mín. ${p.stock_minimo})${bajo ? ' · bajo' : ''}`, tono: bajo ? 'rojo' : 'marca', minimo: p.stock_minimo,
+                });
+            }).join('') || '<p class="empty-state">No hay productos activos</p>';
+        });
+    }
+
+    $('repPeriodos').addEventListener('click', (ev) => {
+        const boton = ev.target.closest('button');
+        if (!boton) return;
+        const dia = (n) => { const f = new Date(); f.setDate(f.getDate() - n); return f.toLocaleDateString('sv-SE'); };
+        $('repDesde').value = dia(Number(boton.dataset.dias) - 1);
+        $('repHasta').value = dia(0);
+        $('repPeriodos').querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', String(b === boton)));
+        cargarReportes();
+    });
+    ['repDesde', 'repHasta'].forEach((id) => $(id).addEventListener('change', () => {
+        $('repPeriodos').querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', 'false'));
+        cargarReportes();
     }));
 
     // Al llegar desde el buscador, la lista de mascotas ya sale filtrada
@@ -301,7 +369,7 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     // Cada módulo se carga al abrirlo, para mostrar siempre lo último registrado
-    const cargas = { mascotas: cargarMascotas, finanzas: cargarFinanzas, inventario: cargarInventario };
+    const cargas = { mascotas: cargarMascotas, finanzas: cargarFinanzas, inventario: cargarInventario, reportes: cargarReportes };
     document.addEventListener('panel:modulo', (ev) => cargas[ev.detail]?.());
     cargas[window.location.hash.slice(1)]?.();
 });

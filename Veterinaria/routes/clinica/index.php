@@ -28,6 +28,9 @@ Route::prefix('citas')->name('citas.')->group(function () {
 
 Route::get('/expedientes', [ExpedienteController::class, 'index'])
     ->name('recepcion.expedientes');
+Route::get('/expedientes/{id}', [ExpedienteController::class, 'show'])
+    ->whereNumber('id')
+    ->name('recepcion.expedientes.show');
 
 Route::get('/recetas', function () {
     $medicos = Profesional::orderBy('nombre')->get(['rfc as id', 'nombre', 'especialidad', 'activo']);

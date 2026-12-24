@@ -4,6 +4,8 @@ on:
   push:
     branches: [main]
   pull_request:
+  # Publicar en InfinityFree es manual: Actions → CI → Run workflow, en main
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -38,16 +40,18 @@ jobs:
           curl -fsS -o /dev/null localhost:10000/up && curl -fsS -o /dev/null localhost:10000/login \
             || { docker logs app; exit 1; }
 
-  # Arma el sitio de InfinityFree, lo prueba y, en main, lo publica por FTPS.
+  # Arma el sitio de InfinityFree y lo prueba; lo publica por FTPS solo al lanzarlo a mano.
+  # Al fusionar en main se omite, para que Render no tenga que esperarlo.
   # Necesita los secretos FTP_USERNAME y FTP_PASSWORD; sin ellos no publica.
   infinityfree:
+    if: github.event_name != 'push'
     needs: tests
     runs-on: ubuntu-latest
     timeout-minutes: 180
     concurrency:
       group: infinityfree-${{ github.ref }}
     env:
-      PUBLICAR: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' && secrets.FTP_USERNAME != '' && secrets.FTP_PASSWORD != '' }}
+      PUBLICAR: ${{ github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && secrets.FTP_USERNAME != '' && secrets.FTP_PASSWORD != '' }}
     steps:
       - uses: actions/checkout@v4
       - uses: shivammathur/setup-php@v2

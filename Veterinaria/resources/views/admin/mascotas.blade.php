@@ -1,12 +1,16 @@
         <!-- Mascotas Module -->
         <section id="mod-mascotas" class="module">
-          <div class="module-header">
-            <h2 class="module-title">Gestión de Mascotas</h2>
-            <div class="module-actions">
-              <button type="button" class="btn-primary" id="nuevaMascota">Nueva Mascota</button>
-              <a class="btn-secondary" data-reporte="mascotas" href="#">Exportar</a>
-            </div>
-          </div>
+  <x-encabezado titulo="Gestión de Mascotas" texto="Todas las mascotas y la persona que registró cada una.">
+    <button type="button" class="btn-primary" id="nuevaMascota"><x-icono n="add_circle" /> Nueva Mascota</button>
+    <a class="btn-outline" data-reporte="mascotas" href="#"><x-icono n="download" /> Exportar</a>
+  </x-encabezado>
+
+  <div class="stats-grid">
+    <x-indicador titulo="Mascotas" icono="pets" id="mascotasTotal" />
+    <x-indicador titulo="Activas" icono="check_circle" id="mascotasActivas" />
+    <x-indicador titulo="Nuevas este mes" icono="add_circle" tono="azul" id="mascotasNuevas" />
+  </div>
+
           <form id="mascotaForm" class="form-section" hidden>
             <h3 class="form-section-title" id="mascotaTitulo">Nueva Mascota</h3>
             <div class="form-row">

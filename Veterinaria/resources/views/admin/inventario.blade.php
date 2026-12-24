@@ -1,12 +1,16 @@
         <!-- Inventario Module -->
         <section id="mod-inventario" class="module">
-          <div class="module-header">
-            <h2 class="module-title">Gestión de Inventario</h2>
-            <div class="module-actions">
-              <button type="button" class="btn-primary" id="nuevoProducto">Nuevo Producto</button>
-              <a class="btn-secondary" data-reporte="inventario" href="#">Exportar</a>
-            </div>
-          </div>
+  <x-encabezado titulo="Gestión de Inventario" texto="Existencias, stock mínimo y precios.">
+    <button type="button" class="btn-primary" id="nuevoProducto"><x-icono n="add_circle" /> Nuevo Producto</button>
+    <a class="btn-outline" data-reporte="inventario" href="#"><x-icono n="download" /> Exportar</a>
+  </x-encabezado>
+
+  <div class="stats-grid">
+    <x-indicador titulo="Productos activos" icono="inventory_2" id="inventarioActivos" />
+    <x-indicador titulo="Con stock bajo" icono="warning" tono="ambar" id="inventarioBajo" />
+    <x-indicador titulo="Valor en stock" icono="payments" tono="azul" id="inventarioValor" />
+  </div>
+
           <form id="productoForm" class="form-section" hidden>
             <h3 class="form-section-title" id="productoTitulo">Nuevo Producto</h3>
             <div class="form-row">

@@ -73,13 +73,22 @@ class HospitalizacionesController extends Controller
         $hospitalizacion = $this->consulta()
             ->where('h.id_hospitalizacion', $id)
             ->select(
-                'h.*', 'm.nombre as mascota_nombre', 'm.especie', 'm.raza', 'm.años as edad',
+                'h.*', 'm.nombre as mascota_nombre', 'm.especie', 'm.raza', 'm.peso', 'm.años as edad',
                 'p.nombre as propietario_nombre', 'p.telefono as propietario_telefono'
             )
             ->first();
 
         if (! $this->esAjax($request)) {
-            return redirect()->route('hospitalizaciones.index');
+            abort_if(! $hospitalizacion, 404);
+
+            return view('hospitalizaciones.show', [
+                'h' => $hospitalizacion,
+                'bitacora' => self::bitacora($hospitalizacion),
+                'estancia' => Carbon::parse($hospitalizacion->fecha_ingreso)->diff($hospitalizacion->fecha_egreso ?? now()),
+                'peso' => DB::table('cita')->where('id_mascota', $hospitalizacion->id_mascota)->where('peso_mascota', '>', 0)
+                    ->where('estado', 'Completada')->orderByDesc('fecha')->value('peso_mascota') ?? $hospitalizacion->peso,
+                'honorarios' => DB::table('honorario')->where('id_hospitalizacion', $id)->get(),
+            ]);
         }
 
         return $hospitalizacion
@@ -90,6 +99,10 @@ class HospitalizacionesController extends Controller
     // El formulario de edición es un modal: usa los mismos datos que el detalle
     public function edit(Request $request, string $id)
     {
+        if (! $this->esAjax($request)) {
+            return redirect()->route('hospitalizaciones.show', $id);
+        }
+
         return $this->show($request, $id);
     }
 
@@ -144,6 +157,25 @@ class HospitalizacionesController extends Controller
     public function create()
     {
         return redirect()->route('hospitalizaciones.index');
+    }
+
+    /**
+     * Las notas se guardan seguidas en «observaciones»: la de ingreso y después
+     * «[24/12/2026 09:00] Internado → Alta: texto». Devuelve la más reciente primero.
+     */
+    public static function bitacora(object $hospitalizacion): array
+    {
+        $partes = preg_split('/\R+(?=\[\d{2}\/\d{2}\/\d{4} \d{2}:\d{2}\])/u', trim((string) $hospitalizacion->observaciones));
+        $notas = [];
+        foreach ($partes as $parte) {
+            if (preg_match('/^\[(\d{2}\/\d{2}\/\d{4} \d{2}:\d{2})\] ([^:]+): (.*)$/su', $parte, $m)) {
+                $notas[] = ['tipo' => str_contains($m[2], '→') ? 'estado' : 'nota', 'fecha' => $m[1], 'titulo' => trim($m[2]), 'texto' => trim($m[3])];
+            } elseif ($parte !== '') {
+                $notas[] = ['tipo' => 'estado', 'fecha' => Carbon::parse($hospitalizacion->fecha_ingreso)->format('d/m/Y H:i'), 'titulo' => 'Ingreso', 'texto' => $parte];
+            }
+        }
+
+        return array_reverse($notas);
     }
 
     private function consulta()
@@ -201,6 +233,8 @@ class HospitalizacionesController extends Controller
             ->map(function ($r) {
                 $r->dias = (int) now()->startOfDay()
                     ->diffInDays(Carbon::parse($r->fecha_ingreso)->startOfDay(), true);
+                $r->ultima = self::bitacora($r)[0] ?? null;
+                $r->con_nota_hoy = $r->ultima && str_starts_with($r->ultima['fecha'], now()->format('d/m/Y'));
                 return $r;
             });
 

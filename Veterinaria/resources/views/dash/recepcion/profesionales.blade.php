@@ -3,334 +3,9 @@
 @section('page-title', 'Profesionales')
 
 @push('styles')
-  <link rel="stylesheet" href="{{ asset('css/recepcion/medicos.css') }}?v={{ filemtime(public_path('css/recepcion/medicos.css')) }}">
   <link rel="stylesheet" href="{{ asset('css/recepcion/form-validation.css') }}?v={{ filemtime(public_path('css/recepcion/form-validation.css')) }}">
   <link rel="stylesheet" href="{{ asset('css/recepcion/entity-detail.css') }}?v={{ filemtime(public_path('css/recepcion/entity-detail.css')) }}">
   <style>
-    /* Estilos generales */
-    :root {
-      --primary: #059669;
-      --primary-light: #10b981;
-      --primary-dark: #047857;
-      --secondary: #3b82f6;
-      --danger: #ef4444;
-      --warning: #f59e0b;
-      --success: #10b981;
-      --gray-50: #f9fafb;
-      --gray-100: #f3f4f6;
-      --gray-200: #e5e7eb;
-      --gray-300: #d1d5db;
-      --gray-400: #9ca3af;
-      --gray-500: #6b7280;
-      --gray-600: #4b5563;
-      --gray-700: #374151;
-      --gray-800: #1f2937;
-      --gray-900: #111827;
-      --shadow: 0 1px 3px 0 rgba(0, 0, 0, 0.1), 0 1px 2px 0 rgba(0, 0, 0, 0.06);
-      --shadow-md: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06);
-      --shadow-lg: 0 10px 15px -3px rgba(0, 0, 0, 0.1), 0 4px 6px -2px rgba(0, 0, 0, 0.05);
-    }
-
-    * {
-      margin: 0;
-      padding: 0;
-      box-sizing: border-box;
-      font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
-    }
-
-    body {
-      background-color: var(--gray-50);
-      color: var(--gray-800);
-      line-height: 1.5;
-    }
-
-    /* Estructura del módulo */
-    .module {
-      display: none;
-      padding: 1.5rem;
-      animation: fadeIn 0.3s ease-in-out;
-    }
-
-    .module.active {
-      display: block;
-    }
-
-    @keyframes fadeIn {
-      from { opacity: 0; transform: translateY(10px); }
-      to { opacity: 1; transform: translateY(0); }
-    }
-
-    /* Encabezado del módulo */
-    .module-header {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      margin-bottom: 1.5rem;
-    }
-
-    .module-title {
-      font-size: 1.5rem;
-      font-weight: 600;
-      color: var(--gray-900);
-    }
-
-    .module-actions {
-      display: flex;
-      gap: 0.75rem;
-    }
-
-    /* Barra de filtros */
-    .filters-bar {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      margin-bottom: 1.5rem;
-      padding: 1rem;
-      background: white;
-      border-radius: 0.5rem;
-      box-shadow: var(--shadow);
-      border: 1px solid var(--gray-200);
-    }
-
-    .search-filter {
-      flex: 1;
-      max-width: 400px;
-    }
-
-    .filter-actions {
-      display: flex;
-      gap: 0.75rem;
-    }
-
-    /* Botones */
-
-    /* Inputs */
-    .search-input, .filter-select, .form-control {
-      width: 100%;
-      padding: 0.625rem 0.75rem;
-      border: 1px solid var(--gray-300);
-      border-radius: 0.5rem;
-      font-size: 0.875rem;
-      transition: all 0.2s;
-      background-color: white;
-    }
-
-    .search-input:focus, .filter-select:focus, .form-control:focus {
-      outline: none;
-      border-color: var(--primary);
-      box-shadow: 0 0 0 3px rgb(var(--marca-rgb, 5 150 105) / 0.1);
-    }
-
-    /* Tabla */
-    .table-container {
-      background: white;
-      border-radius: 0.75rem;
-      box-shadow: var(--shadow);
-      border: 1px solid var(--gray-200);
-      overflow: hidden;
-    }
-
-    .data-table {
-      width: 100%;
-      border-collapse: collapse;
-    }
-
-    .data-table th {
-      background-color: var(--gray-50);
-      padding: 0.75rem 1rem;
-      text-align: left;
-      font-weight: 600;
-      color: var(--gray-700);
-      border-bottom: 1px solid var(--gray-200);
-      font-size: 0.875rem;
-    }
-
-    .data-table td {
-      padding: 1rem;
-      border-bottom: 1px solid var(--gray-200);
-      font-size: 0.875rem;
-    }
-
-    .data-table tr:last-child td {
-      border-bottom: none;
-    }
-
-    .data-table tr:hover {
-      background-color: var(--gray-50);
-    }
-
-    /* Avatar de profesional */
-    .user-avatar {
-      width: 2.5rem;
-      height: 2.5rem;
-      border-radius: 50%;
-      background-color: var(--primary);
-      color: white;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      font-weight: 600;
-      font-size: 0.875rem;
-      flex-shrink: 0;
-    }
-
-    /* Badge de especialidad */
-    .specialty-badge {
-      padding: 0.25rem 0.5rem;
-      border-radius: 0.375rem;
-      font-size: 0.75rem;
-      font-weight: 500;
-      background: #e0f2fe;
-      color: #0369a1;
-      display: inline-block;
-    }
-
-    /* Badge de estado */
-
-    /* Modal */
-    .modal {
-      position: fixed;
-      top: 0;
-      left: 0;
-      right: 0;
-      bottom: 0;
-      background-color: rgba(0, 0, 0, 0.5);
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      z-index: 1000;
-      padding: 1.25rem;
-      animation: fadeIn 0.3s ease-in-out;
-    }
-
-    .modal-content {
-      background: white;
-      border-radius: 0.75rem;
-      box-shadow: var(--shadow-lg);
-      width: 100%;
-      max-width: 800px;
-      max-height: 90vh;
-      overflow-y: auto;
-      border: 1px solid var(--gray-200);
-    }
-
-    .modal-header {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      padding: 1.25rem 1.5rem;
-      border-bottom: 1px solid var(--gray-200);
-    }
-
-    .modal-header h3 {
-      font-size: 1.25rem;
-      font-weight: 600;
-      color: var(--gray-900);
-    }
-
-    .modal-close {
-      background: none;
-      border: none;
-      font-size: 1.5rem;
-      cursor: pointer;
-      color: var(--gray-500);
-      transition: color 0.2s;
-      width: 2rem;
-      height: 2rem;
-      border-radius: 0.375rem;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-    }
-
-    .modal-close:hover {
-      background-color: var(--gray-100);
-      color: var(--gray-700);
-    }
-
-    .modal-body {
-      padding: 1.5rem;
-    }
-
-    .modal-footer {
-      display: flex;
-      justify-content: flex-end;
-      gap: 0.75rem;
-      padding: 1.25rem 1.5rem;
-      border-top: 1px solid var(--gray-200);
-    }
-
-    /* Formularios */
-    .form-row {
-      display: flex;
-      gap: 1rem;
-      margin-bottom: 1rem;
-    }
-
-    .form-group {
-      flex: 1;
-    }
-
-    .form-group label {
-      display: block;
-      margin-bottom: 0.375rem;
-      font-weight: 500;
-      color: var(--gray-700);
-      font-size: 0.875rem;
-    }
-
-    .form-section {
-      margin-bottom: 1.5rem;
-      padding-bottom: 1rem;
-      border-bottom: 1px solid var(--gray-200);
-    }
-
-    .form-section-title {
-      font-size: 1rem;
-      font-weight: 600;
-      color: var(--gray-800);
-      margin-bottom: 1rem;
-    }
-
-    /* Mensajes */
-    .message-container {
-      padding: 0.75rem 1rem;
-      border-radius: 0.5rem;
-      margin-bottom: 1rem;
-      display: none;
-    }
-
-    .message-success {
-      background-color: #ecfdf5;
-      color: #065f46;
-      border: 1px solid #a7f3d0;
-    }
-
-    .message-error {
-      background-color: #fef2f2;
-      color: #991b1b;
-      border: 1px solid #fecaca;
-    }
-
-    .field-hint {
-      display: block;
-      margin-top: 0.25rem;
-      font-size: 0.75rem;
-      color: var(--gray-500);
-    }
-
-    .field-error {
-      display: none;
-      margin-top: 0.25rem;
-      font-size: 0.75rem;
-      color: var(--danger);
-    }
-
-    .form-control:invalid:not(:placeholder-shown),
-    .form-control.is-invalid {
-      border-color: var(--danger);
-    }
-
     .especialidades-grid {
       display: grid;
       grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
@@ -364,63 +39,22 @@
       outline-offset: 2px;
       border-radius: 0.5rem;
     }
-
-    /* Responsive */
-    @media (max-width: 768px) {
-      .module-header {
-        flex-direction: column;
-        align-items: flex-start;
-        gap: 1rem;
-      }
-
-      .module-actions {
-        width: 100%;
-        justify-content: flex-end;
-      }
-
-      .filters-bar {
-        flex-direction: column;
-        gap: 1rem;
-      }
-
-      .search-filter {
-        max-width: 100%;
-      }
-
-      .form-row {
-        flex-direction: column;
-        gap: 1rem;
-      }
-
-      .modal-content {
-        margin: 1.25rem;
-      }
-    }
   </style>
 @endpush
 
 @section('content')
 <section id="mod-profesionales" class="module active">
-  <div class="module-header">
-    <h2 class="module-title">Gestión de Profesionales</h2>
-    <div class="module-actions">
-      <button class="btn-primary" id="btn-nuevo-profesional">
-        <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-          <line x1="12" y1="5" x2="12" y2="19"></line>
-          <line x1="5" y1="12" x2="19" y2="12"></line>
-        </svg>
-        Nuevo Profesional
-      </button>
-      <button class="btn-secondary" id="btn-exportar-profesionales" type="button">
-        <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-          <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
-          <polyline points="7 10 12 15 17 10"></polyline>
-          <line x1="12" y1="15" x2="12" y2="3"></line>
-        </svg>
-        Exportar
-      </button>
-    </div>
+  <x-encabezado titulo="Gestión de Profesionales" texto="Equipo médico, especialidades y turnos.">
+    <button type="button" class="btn-primary" id="btn-nuevo-profesional"><x-icono n="add_circle" /> Nuevo Profesional</button>
+    <button type="button" class="btn-outline" id="btn-exportar-profesionales"><x-icono n="download" /> Exportar</button>
+  </x-encabezado>
+
+  <div class="stats-grid">
+    <x-indicador titulo="Profesionales" icono="stethoscope" :valor="$profesionales->count()" />
+    <x-indicador titulo="Activos" icono="check_circle" :valor="$profesionales->where('activo', true)->count()" />
+    <x-indicador titulo="Especialidades cubiertas" icono="medical_services" tono="azul" :valor="$profesionales->where('activo', true)->pluck('especialidad')->filter()->unique()->count()" />
   </div>
+
   
   <div class="filters-bar">
     <div class="search-filter">
@@ -450,7 +84,7 @@
           <th>Correo</th>
           <th>Especialidad</th>
           <th>Turno</th>
-          <th>Activo</th>
+          <th>Estado</th>
           <th>Acciones</th>
         </tr>
       </thead>
@@ -466,7 +100,7 @@
             <td>{{ $profesional->turno ?? '—' }}</td>
             <td>
               <span class="status-badge {{ $profesional->activo ? 'status-active' : 'status-inactive' }}">
-                {{ $profesional->activo ? 'Sí' : 'No' }}
+                {{ $profesional->activo ? 'Activo' : 'Inactivo' }}
               </span>
             </td>
             <td>

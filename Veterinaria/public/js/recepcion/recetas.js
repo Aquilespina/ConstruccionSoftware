@@ -1,6 +1,9 @@
 // Funciones para el módulo de Recetas
 class RecetasManager {
     constructor() {
+        // URL base de la app (soporta despliegues en subdirectorio, p. ej. InfinityFree).
+        // Se toma del <meta name="base-url"> que inyecta el layout con {{ url('/') }}.
+        this.baseUrl = document.querySelector('meta[name="base-url"]')?.getAttribute('content')?.replace(/\/$/, '') || '';
         this.recetas = [];
         this.medicamentos = [];
         this.currentPage = 1;
@@ -19,6 +22,14 @@ class RecetasManager {
         this.setFechaHoy();
     }
 
+    /**
+     * Construye una URL de API respetando la base de la app.
+     * Así funciona tanto en la raíz del dominio como en un subdirectorio.
+     * @param {string} path ruta que empieza con '/', p. ej. '/api/recetas'
+     */
+    apiUrl(path) {
+        return `${this.baseUrl}${path}`;
+    }
 
     setupEventListeners() {
         // Botones principales
@@ -185,7 +196,7 @@ class RecetasManager {
         if (this.filters.estado)  params.append('estado',  this.filters.estado);
         if (this.filters.medico)  params.append('medico',  this.filters.medico);
 
-        const response = await fetch(`/api/recetas?${params.toString()}`, {
+        const response = await fetch(this.apiUrl(`/api/recetas?${params.toString()}`), {
             method: 'GET',
             headers: {
                 'Content-Type': 'application/json',
@@ -198,7 +209,35 @@ class RecetasManager {
             throw new Error(`Error ${response.status} al cargar las recetas`);
         }
 
-        return await response.json();
+        return await this.parseJsonResponse(response);
+    }
+
+    /**
+     * Parsea la respuesta como JSON, pero detecta cuando el servidor
+     * devuelve HTML/Blade (p. ej. al abrir la app fuera de Laravel,
+     * con Live Server, o por una sesión expirada). En ese caso lanza
+     * un error claro en vez del críptico "Unexpected token '@'".
+     */
+    async parseJsonResponse(response) {
+        const contentType = response.headers.get('content-type') || '';
+        const texto = await response.text();
+
+        if (!contentType.includes('application/json')) {
+            const inicio = texto.trim().slice(0, 1);
+            if (inicio === '<' || inicio === '@') {
+                throw new Error(
+                    'El servidor devolvió una página HTML en lugar de JSON. ' +
+                    'Asegúrate de abrir la aplicación a través de Laravel (http://127.0.0.1:8000) ' +
+                    'y no con Live Server o abriendo el archivo .blade.php directamente.'
+                );
+            }
+        }
+
+        try {
+            return JSON.parse(texto);
+        } catch (e) {
+            throw new Error('La respuesta del servidor no es JSON válido.');
+        }
     }
 
     renderizarRecetas() {
@@ -319,7 +358,7 @@ class RecetasManager {
     async fetchMascota(id) {
         try {
             // Reemplazar con tu endpoint real
-            const response = await fetch(`/api/mascotas/${id}`, {
+            const response = await fetch(this.apiUrl(`/api/mascotas/${id}`), {
                 method: 'GET',
                 headers: {
                     'Content-Type': 'application/json',
@@ -577,7 +616,7 @@ class RecetasManager {
         const url = this.recetaActualId ? `/api/recetas/${this.recetaActualId}` : '/api/recetas';
         const method = this.recetaActualId ? 'PUT' : 'POST';
 
-        const response = await fetch(url, {
+        const response = await fetch(this.apiUrl(url), {
             method: method,
             headers: {
                 'Content-Type': 'application/json',
@@ -667,7 +706,7 @@ class RecetasManager {
 
     async fetchReceta(id) {
         try {
-            const response = await fetch(`/api/recetas/${id}`, {
+            const response = await fetch(this.apiUrl(`/api/recetas/${id}`), {
                 method: 'GET',
                 headers: {
                     'Content-Type': 'application/json',
@@ -847,7 +886,7 @@ class RecetasManager {
             if (this.filters.estado)  params.append('estado',  this.filters.estado);
             if (this.filters.medico)  params.append('medico',  this.filters.medico);
 
-            const response = await fetch(`/api/recetas?${params.toString()}`, {
+            const response = await fetch(this.apiUrl(`/api/recetas?${params.toString()}`), {
                 headers: {
                     'Accept': 'application/json',
                     'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || ''
@@ -907,7 +946,7 @@ class RecetasManager {
 
     // Totales de todas las recetas, no solo de la página visible
     async actualizarEstadisticas() {
-        const response = await fetch('/api/recetas/estadisticas', { headers: { Accept: 'application/json' } });
+        const response = await fetch(this.apiUrl('/api/recetas/estadisticas'), { headers: { Accept: 'application/json' } });
         const totales = await window.leerRespuesta(response);
         const casillas = {
             'total-recetas': totales.total,

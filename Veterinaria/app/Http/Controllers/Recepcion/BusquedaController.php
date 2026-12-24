@@ -80,7 +80,7 @@ class BusquedaController extends Controller
                       ->orWhere('c.tipo_servicio', 'LIKE', $like)
                       ->orWhere('c.observaciones', 'LIKE', $like);
                 })
-                ->select('c.fecha', 'c.estado', 'c.tipo_cita', 'c.tipo_servicio', 'm.nombre as mascota', 'p.nombre as propietario')
+                ->select('c.id_cita', 'c.fecha', 'c.estado', 'c.tipo_cita', 'c.tipo_servicio', 'm.nombre as mascota', 'p.nombre as propietario')
                 ->orderBy('c.fecha', 'desc')
                 ->limit(3)->get();
 
@@ -91,7 +91,7 @@ class BusquedaController extends Controller
                     'items'  => $items->map(fn($c) => [
                         'titulo'    => $c->mascota . ' — ' . Carbon::parse($c->fecha)->format('d/m/Y'),
                         'subtitulo' => ($c->tipo_servicio ?: $c->tipo_cita ?: 'Cita') . ' · ' . $c->estado,
-                        'url'       => route('citas.index'),
+                        'url'       => route('citas.index', ['ver' => $c->id_cita]),
                     ])->values(),
                 ];
             }
@@ -118,7 +118,7 @@ class BusquedaController extends Controller
                     'items'  => $items->map(fn($h) => [
                         'titulo'    => $h->mascota . ' — Ingreso: ' . Carbon::parse($h->fecha_ingreso)->format('d/m/Y'),
                         'subtitulo' => 'Propietario: ' . $h->propietario . ' · ' . $h->estado,
-                        'url'       => route('hospitalizaciones.index'),
+                        'url'       => route('hospitalizaciones.show', $h->id_hospitalizacion),
                     ])->values(),
                 ];
             }

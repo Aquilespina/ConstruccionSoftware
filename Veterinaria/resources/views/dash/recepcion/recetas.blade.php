@@ -5,23 +5,21 @@
 @endpush
 @section('content')
 <section id="mod-recetas" class="module active">
-  <div class="module-header">
-    <h2 class="module-title">Gestión de Recetas</h2>
-    <div class="module-actions">
-      <button class="btn-primary" id="btn-nueva-receta">
-        <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>
-        Nueva Receta
-      </button>
-      <button class="btn-secondary" id="btn-exportar-recetas">
-        <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" y1="15" x2="12" y2="3"></line></svg>
-        Exportar
-      </button>
-    </div>
+  <x-encabezado titulo="Recetas Emitidas" texto="Consulta, impresión y seguimiento de las recetas de cada paciente.">
+    <button type="button" class="btn-primary" id="btn-nueva-receta"><x-icono n="add_circle" /> Nueva Receta</button>
+    <button type="button" class="btn-outline" id="btn-exportar-recetas"><x-icono n="download" /> Exportar</button>
+  </x-encabezado>
+
+  <div class="stats-grid">
+    <x-indicador titulo="Recetas emitidas" icono="prescriptions" valor="0" id="total-recetas" />
+    <x-indicador titulo="Activas" icono="check_circle" valor="0" id="recetas-activas" />
+    <x-indicador titulo="Por vencer" icono="schedule" tono="ambar" valor="0" id="recetas-expiradas" />
+    <x-indicador titulo="Expiradas" icono="event_busy" tono="gris" valor="0" id="recetas-vencidas" />
   </div>
+
   
   <div class="filters-bar">
     <div class="search-filter">
-      <i class="icon-search">🔍</i>
       <input type="text" placeholder="Buscar receta, paciente o médico..." class="search-input" id="search-recetas">
     </div>
     <div class="filter-actions">
@@ -40,37 +38,8 @@
     </div>
   </div>
 
-  <!-- Estadísticas rápidas -->
-  <div class="stats-grid">
-    <div class="stat-card stat-primary">
-      <div class="stat-icon primary">💊</div>
-      <div class="stat-info">
-        <span class="stat-value" id="total-recetas">0</span>
-        <span class="stat-label">Total Recetas</span>
-      </div>
-    </div>
-    <div class="stat-card stat-success">
-      <div class="stat-icon success">✅</div>
-      <div class="stat-info">
-        <span class="stat-value" id="recetas-activas">0</span>
-        <span class="stat-label">Activas</span>
-      </div>
-    </div>
-    <div class="stat-card stat-warning">
-      <div class="stat-icon warning">⏰</div>
-      <div class="stat-info">
-        <span class="stat-value" id="recetas-expiradas">0</span>
-        <span class="stat-label">Por Expirar</span>
-      </div>
-    </div>
-    <div class="stat-card stat-danger">
-      <div class="stat-icon danger">❌</div>
-      <div class="stat-info">
-        <span class="stat-value" id="recetas-vencidas">0</span>
-        <span class="stat-label">Expiradas</span>
-      </div>
-    </div>
-  </div>
+  
+
   
   <div class="table-container">
     <table class="data-table">
@@ -88,17 +57,14 @@
       <tbody id="tabla-recetas">
         <!-- Las recetas se cargarán dinámicamente -->
         <tr>
-          <td colspan="7" class="text-center" style="padding: 40px; color: #6b7280;">
+          <td colspan="7" class="text-center">
             <div style="font-size: 1.1rem; margin-bottom: 8px;">No hay recetas registradas</div>
             <div style="font-size: 0.9rem;">Haga clic en "Nueva Receta" para comenzar</div>
           </td>
         </tr>
       </tbody>
     </table>
-  </div>
-
-  <!-- Paginación -->
-  <div class="pagination-container" id="pagination-recetas">
+    <div class="pagination-container panel-pie" id="pagination-recetas">
     <div class="pagination-info">Mostrando 0 de 0 registros</div>
     <div class="pagination">
       <button disabled>‹</button>
@@ -106,6 +72,8 @@
       <button disabled>›</button>
     </div>
   </div>
+  </div>
+  
 
   <!-- Modal para nueva receta -->
   <div id="modal-receta" class="modal">
@@ -121,7 +89,7 @@
           
           <div class="form-section">
             <h4 class="section-title">
-              📋 Información General
+              Información General
             </h4>
             <div class="form-row">
               <div class="form-group">
@@ -175,7 +143,7 @@
 
           <div class="form-section">
             <h4 class="section-title">
-              🩺 Diagnóstico y Tratamiento
+              Diagnóstico y Tratamiento
             </h4>
             <div class="form-group">
               <label for="receta-diagnostico">Diagnóstico Principal *</label>
@@ -203,7 +171,7 @@
           <div class="form-section">
             <div class="section-header">
               <h4 class="section-title">
-                💊 Medicamentos
+                Medicamentos
               </h4>
               <button type="button" class="btn-outline btn-sm" onclick="recetasManager.agregarMedicamento()">
                 + Agregar Medicamento
@@ -216,7 +184,7 @@
 
           <div class="form-section">
             <h4 class="section-title">
-              📝 Instrucciones y Observaciones
+              Instrucciones y Observaciones
             </h4>
             <div class="form-group">
               <label for="receta-instrucciones">Instrucciones de uso *</label>

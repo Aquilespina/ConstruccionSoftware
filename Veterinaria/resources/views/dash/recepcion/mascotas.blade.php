@@ -1,31 +1,22 @@
 @extends('dash.recepcion')
 @section('page-title', 'Mascotas')
 @push('styles')
-  <link rel="stylesheet" href="{{ asset('css/recepcion/mascotas.css') }}?v={{ filemtime(public_path('css/recepcion/mascotas.css')) }}">
+  <link rel="stylesheet" href="{{ asset('css/recepcion/entity-detail.css') }}?v={{ filemtime(public_path('css/recepcion/entity-detail.css')) }}">
   <link rel="stylesheet" href="{{ asset('css/recepcion/form-validation.css') }}?v={{ filemtime(public_path('css/recepcion/form-validation.css')) }}">
 @endpush
 @section('content')
 <section id="mod-mascotas" class="module active">
-  <div class="module-header">
-    <h2 class="module-title">Gestión de Mascotas</h2>
-    <div class="module-actions">
-      <button class="btn-primary" id="btn-nueva-mascota">
-        <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-          <line x1="12" y1="5" x2="12" y2="19"></line>
-          <line x1="5" y1="12" x2="19" y2="12"></line>
-        </svg>
-        Nueva Mascota
-      </button>
-      <button class="btn-secondary" id="btn-exportar-mascotas">
-        <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-          <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
-          <polyline points="7 10 12 15 17 10"></polyline>
-          <line x1="12" y1="15" x2="12" y2="3"></line>
-        </svg>
-        Exportar
-      </button>
-    </div>
+  <x-encabezado titulo="Gestión de Mascotas" texto="Pacientes registrados y su propietario.">
+    <button type="button" class="btn-primary" id="btn-nueva-mascota"><x-icono n="add_circle" /> Nueva Mascota</button>
+    <button type="button" class="btn-outline" id="btn-exportar-mascotas"><x-icono n="download" /> Exportar</button>
+  </x-encabezado>
+
+  <div class="stats-grid">
+    <x-indicador titulo="Mascotas" icono="pets" :valor="$mascotas->count()" />
+    <x-indicador titulo="Activas" icono="check_circle" :valor="$mascotas->where('estado', 'activo')->count()" />
+    <x-indicador titulo="Especies" icono="sound_detection_dog_barking" tono="ambar" :valor="$mascotas->pluck('especie')->filter()->map(fn ($e) => mb_strtolower($e))->unique()->count()" />
   </div>
+
   
   <div class="filters-bar">
     <div class="search-filter">
@@ -61,18 +52,13 @@
       </thead>
       <tbody id="tabla-mascotas">
         @forelse ($mascotas ?? [] as $mascota)
-        @php
-          // Seleccionar emoji según especie
-          $especie = strtolower($mascota->especie ?? '');
-          $avatar = str_contains($especie, 'gat') ? '🐈' : (str_contains($especie, 'ave') ? '🐦' : '🐕');
-        @endphp
         <tr
           data-especie="{{ strtolower($mascota->especie ?? '') }}"
           data-estado="{{ strtolower((string) ($mascota->estado ?? ($mascota->color ?? ''))) }}"
           data-nombre="{{ strtolower($mascota->nombre ?? '') }}">
           <td>
             <div style="display: flex; align-items: center; gap: 0.75rem;">
-              <div class="pet-avatar">{{ $avatar }}</div>
+              <div class="pet-avatar"><x-icono :n="\App\Support\Iconos::especie($mascota->especie)" /></div>
               <div>
                 <div style="font-weight: 600;">{{ $mascota->nombre ?? '-' }}</div>
                 <div style="font-size: 0.75rem; color: var(--gray-500);">ID: {{ $mascota->id_mascota ?? '' }}</div>
@@ -83,7 +69,7 @@
           <td>{{ $mascota->raza ?? '-' }}</td>
           <td>{{ optional($mascota->propietario)->nombre ?? '-' }}</td>
           <td>{{ $mascota->edad ?? '-' }}</td>
-          <td>{{ $mascota->ultima_visita ?? '-' }}</td>
+          <td>{{ $mascota->ultima_visita ? \Carbon\Carbon::parse($mascota->ultima_visita)->format('d/m/Y') : '—' }}</td>
           <td>
             <div style="display: flex; gap: 0.5rem;">
               <button class="btn-outline" onclick="verMascota('{{ $mascota->id_mascota }}')">Ver</button>
@@ -232,7 +218,7 @@
       </div>
       <div class="modal-body">
         <div class="detail-hero">
-          <div class="detail-avatar" id="ver-mascota-avatar">🐾</div>
+          <div class="detail-avatar"><x-icono n="pets" id="ver-mascota-avatar" /></div>
           <div class="detail-summary">
             <div class="detail-badges">
               <span class="detail-badge" id="ver-mascota-especie">Especie: -</span>
