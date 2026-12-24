@@ -29,6 +29,7 @@ class UsuarioController extends Controller
     public function store(Request $request)
     {
         $datos = $this->validar($request);
+        $this->protegerAdministradores($datos['estado'], $datos['tipo_permiso']);
 
         $usuario = new User($datos);
         $usuario->created_at = now();
@@ -46,6 +47,7 @@ class UsuarioController extends Controller
         $datos = $this->validar($request, $usuario);
 
         $this->protegerCuentaPropia($usuario, $datos['estado'], $datos['tipo_permiso']);
+        $this->protegerAdministradores($datos['estado'], $datos['tipo_permiso']);
 
         // Sin contraseña nueva se conserva la actual
         if (empty($datos['password'])) {
@@ -73,6 +75,7 @@ class UsuarioController extends Controller
         $estado = $request->validate(['estado' => 'required|in:activo,inactivo'])['estado'];
 
         $this->protegerCuentaPropia($usuario, $estado, $usuario->tipo_permiso);
+        $this->protegerAdministradores($estado, $usuario->tipo_permiso);
 
         $usuario->estado = $estado;
         if ($estado === 'inactivo') {
@@ -119,6 +122,18 @@ class UsuarioController extends Controller
         if ($usuario->is(Auth::user()) && ($estado !== 'activo' || $rol !== 'administrador')) {
             throw ValidationException::withMessages([
                 'estado' => 'No puedes desactivar tu propia cuenta ni quitarte el rol de administrador.',
+            ]);
+        }
+    }
+
+    /**
+     * Una cuenta con rol Administrador no se desactiva: antes hay que cambiarle el rol.
+     */
+    private function protegerAdministradores(string $estado, ?string $rol): void
+    {
+        if ($rol === 'administrador' && $estado !== 'activo') {
+            throw ValidationException::withMessages([
+                'estado' => 'Una cuenta con rol Administrador no se puede desactivar.',
             ]);
         }
     }
