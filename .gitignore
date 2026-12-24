@@ -1,0 +1,6 @@
+# Credenciales y volcados: nunca versionar
+/temp-working-fix/.env
+/Veterinaria/.env.mysql
+*.sql
+*.sql.gz
+*.sql.zip
