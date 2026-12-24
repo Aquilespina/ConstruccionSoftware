@@ -32,7 +32,8 @@ for lote in lote.*; do
   [ -s "$lote" ] || continue
   rm -rf envio; mkdir envio
   rsync -a --files-from="$lote" "$origen/" envio/
-  ftp "mirror -R --transfer-all --no-perms --no-symlinks envio $destino"
+  # Sin la barra final: con ella, lftp crearía $destino/envio en vez de publicar en $destino
+  ftp "mirror -R --transfer-all --no-perms --no-symlinks envio ${destino%/}"
   # La huella nueva sustituye a la anterior de los mismos archivos
   awk 'NR==FNR { l[$0]; next } !(substr($0, 67) in l)' "$lote" subida > resto
   awk 'NR==FNR { l[$0]; next } substr($0, 67) in l' "$lote" nueva | cat resto - > subida.tmp
