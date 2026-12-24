@@ -142,7 +142,7 @@
                 <label for="receta-medico">Médico *</label>
                 <select id="receta-medico" name="medico_id" class="form-control" required>
                   <option value="">Seleccionar médico</option>
-                  @foreach($medicos as $medico)
+                  @foreach($medicos->where('activo', true) as $medico)
                     <option value="{{ $medico->id }}">
                       {{ $medico->nombre }}{{ $medico->especialidad ? ' - ' . $medico->especialidad : '' }}
                     </option>
@@ -263,5 +263,6 @@
 
 @push('scripts')
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script>window.RECETAS_CLINICA = @json($datosClinica);</script>
 <script src="{{ asset('js/recepcion/recetas.js') }}?v={{ filemtime(public_path('js/recepcion/recetas.js')) }}"></script>
 @endpush

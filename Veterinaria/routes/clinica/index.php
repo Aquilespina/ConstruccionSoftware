@@ -4,6 +4,7 @@ use App\Http\Controllers\Profesional\ProfesionalController;
 use App\Http\Controllers\Recepcion\ExpedienteController;
 use App\Models\Mascota\Mascota;
 use App\Models\Profesional;
+use App\Support\Clinica;
 use Illuminate\Support\Facades\Route;
 
 // Secciones de la clínica. Se registran dos veces con los mismos controladores:
@@ -29,11 +30,14 @@ Route::get('/expedientes', [ExpedienteController::class, 'index'])
     ->name('recepcion.expedientes');
 
 Route::get('/recetas', function () {
-    $medicos = Profesional::orderBy('nombre')->get(['rfc as id', 'nombre', 'especialidad']);
+    $medicos = Profesional::orderBy('nombre')->get(['rfc as id', 'nombre', 'especialidad', 'activo']);
     $mascotas = Mascota::with('propietario')
         ->orderBy('nombre')
         ->get(['id_mascota as id', 'nombre', 'especie', 'id_propietario']);
-    return view('dash.recepcion.recetas', compact('medicos','mascotas'));
+    $clinica = Clinica::datos();
+    $datosClinica = implode(' · ', array_filter([$clinica['nombre'], Clinica::contacto($clinica)]));
+
+    return view('dash.recepcion.recetas', compact('medicos', 'mascotas', 'datosClinica'));
 })->name('recepcion.recetas');
 
 // Rutas para honorarios

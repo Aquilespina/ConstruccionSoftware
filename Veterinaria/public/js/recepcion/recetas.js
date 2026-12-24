@@ -19,6 +19,7 @@ class RecetasManager {
         this.setFechaHoy();
     }
 
+
     setupEventListeners() {
         // Botones principales
         const btnNuevaReceta = document.getElementById('btn-nueva-receta');
@@ -105,8 +106,14 @@ class RecetasManager {
         });
     }
 
+    // Fecha local: con toISOString() (UTC) por la tarde saldría la de mañana
+    fechaLocal(fecha = new Date()) {
+        const dos = (n) => String(n).padStart(2, '0');
+        return `${fecha.getFullYear()}-${dos(fecha.getMonth() + 1)}-${dos(fecha.getDate())}`;
+    }
+
     setFechaHoy() {
-        const hoy = new Date().toISOString().split('T')[0];
+        const hoy = this.fechaLocal();
         const fechaEmision = document.getElementById('receta-fecha-emision');
         const fechaVencimiento = document.getElementById('receta-vencimiento');
 
@@ -119,7 +126,7 @@ class RecetasManager {
             this.actualizarLimitesFechaVencimiento(hoy);
             const vencimientoDefault = new Date();
             vencimientoDefault.setDate(vencimientoDefault.getDate() + 7);
-            fechaVencimiento.value = vencimientoDefault.toISOString().split('T')[0];
+            fechaVencimiento.value = this.fechaLocal(vencimientoDefault);
         }
     }
 
@@ -135,8 +142,8 @@ class RecetasManager {
         const maxVenc = new Date(emision);
         maxVenc.setDate(maxVenc.getDate() + 14);
 
-        fechaVencimiento.setAttribute('min', minVenc.toISOString().split('T')[0]);
-        fechaVencimiento.setAttribute('max', maxVenc.toISOString().split('T')[0]);
+        fechaVencimiento.setAttribute('min', this.fechaLocal(minVenc));
+        fechaVencimiento.setAttribute('max', this.fechaLocal(maxVenc));
     }
 
     validarSinCaracteresEspeciales(valor, nombreCampo, tipo = 'texto') {
@@ -162,8 +169,10 @@ class RecetasManager {
             const response = await this.fetchRecetas();
             this.recetas = response.data || [];
             this.totalPages = response.meta?.last_page || 1;
+            this.totalRecetas = response.meta?.total ?? this.recetas.length;
             this.renderizarRecetas();
-            this.actualizarEstadisticas();
+            this.renderizarPaginacion();
+            await this.actualizarEstadisticas();
         } catch (error) {
             console.error('Error cargando recetas:', error);
             this.mostrarError('Error al cargar las recetas: ' + error.message);
@@ -215,8 +224,6 @@ class RecetasManager {
             tr.innerHTML = this.generarFilaReceta(receta);
             tbody.appendChild(tr);
         });
-
-        this.renderizarPaginacion();
     }
 
     generarFilaReceta(receta) {
@@ -229,15 +236,15 @@ class RecetasManager {
                     <div class="receta-icon">💊</div>
                     <div class="receta-info">
                         <h4>${receta.codigo || `REC-${receta.id.toString().padStart(3, '0')}`}</h4>
-                        <div class="receta-subinfo">${receta.medicamentos_count || 0} medicamento(s)</div>
+                        <div class="receta-subinfo">${escaparHtml(receta.medicamento || '')}</div>
                     </div>
                 </div>
             </td>
             <td>
-                <strong>${receta.mascota?.nombre || 'N/A'}</strong><br>
-                <small class="text-muted">${receta.mascota?.propietario || 'Propietario no disponible'}</small>
+                <strong>${escaparHtml(receta.mascota?.nombre || 'N/A')}</strong><br>
+                <small class="text-muted">${escaparHtml(receta.mascota?.propietario || 'Propietario no disponible')}</small>
             </td>
-            <td>${receta.medico?.nombre || 'Médico no asignado'}</td>
+            <td>${escaparHtml(receta.medico?.nombre || 'Médico no asignado')}</td>
             <td>${this.formatearFecha(receta.fecha_emision)}</td>
             <td>${this.formatearFecha(receta.fecha_vencimiento)}</td>
             <td><span class="status-badge ${estadoClass}">${estadoText}</span></td>
@@ -297,7 +304,7 @@ class RecetasManager {
         try {
             const mascota = await this.fetchMascota(mascotaId);
             
-            document.getElementById('info-propietario').textContent = mascota.propietario || 'No disponible';
+            document.getElementById('info-propietario').textContent = mascota.propietario?.nombre || 'No disponible';
             document.getElementById('info-especie').textContent = mascota.especie || 'No disponible';
             document.getElementById('info-edad').textContent = mascota.edad ? `${mascota.edad} años` : 'No disponible';
             document.getElementById('info-peso').textContent = mascota.peso ? `${mascota.peso} kg` : 'No disponible';
@@ -325,16 +332,8 @@ class RecetasManager {
             }
             throw new Error('Error al cargar mascota');
         } catch (error) {
-            console.warn('Usando datos de prueba para mascota:', error);
-            // Datos de prueba
-            return {
-                id: id,
-                nombre: 'Mascota ' + id,
-                especie: 'Perro',
-                edad: 3,
-                peso: 15,
-                propietario: 'Propietario ' + id
-            };
+            window.avisar('No se pudieron cargar los datos del paciente.', 'error');
+            throw error;
         }
     }
 
@@ -444,7 +443,7 @@ class RecetasManager {
         this.reindexarMedicamentos();
 
         // Validación básica
-        if (!this.validarReceta()) {
+        if (!window.erroresFormulario.validar(form) || !this.validarReceta()) {
             return;
         }
 
@@ -458,15 +457,10 @@ class RecetasManager {
             await this.cargarRecetas();
         } catch (error) {
             console.error('Error guardando receta:', error);
-            // Intentar mostrar detalles de validación si existen
-            if (error.responseJson && error.responseJson.errors) {
-                const detalles = Object.entries(error.responseJson.errors)
-                  .map(([campo, msgs]) => `- ${campo}: ${Array.isArray(msgs) ? msgs.join(', ') : msgs}`)
-                  .join('\n');
-                this.mostrarError('Error de validación:\n' + detalles);
-            } else {
-                this.mostrarError('Error al guardar la receta: ' + (error.message || 'Error desconocido'));
-            }
+            const respuesta = error.responseJson;
+            if (respuesta?.errors) error.errores = respuesta.errors;
+            if (respuesta?.message) error.message = respuesta.message;
+            window.mostrarErrorGuardar(form, error);
         }
     }
 
@@ -680,71 +674,42 @@ class RecetasManager {
                     'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || ''
                 }
             });
-            
+
             if (response.ok) {
                 return await response.json();
             }
             throw new Error('Error al cargar receta');
         } catch (error) {
-            console.warn('Usando datos de prueba para receta:', error);
-            // Datos de prueba
-            return {
-                id: id,
-                codigo: `REC-${id.toString().padStart(3, '0')}`,
-                mascota: { nombre: 'Max', especie: 'Perro', edad: 4, peso: 25 },
-                propietario: { nombre: 'María Rodríguez', telefono: '+1234567890' },
-                medico: { nombre: 'Dra. Laura Méndez', especialidad: 'Veterinaria General' },
-                fecha_emision: '2024-01-15',
-                fecha_vencimiento: '2024-01-30',
-                diagnostico: 'Infección respiratoria superior',
-                instrucciones: 'Administrar los medicamentos con alimento. Mantener al paciente en reposo.',
-                observaciones: 'Seguimiento en 7 días.',
-                estado: 'activa',
-                medicamentos: [
-                    {
-                        nombre: 'Amoxicilina',
-                        dosis: '250mg',
-                        frecuencia: 'Cada 12 horas',
-                        duracion: '7 días',
-                        instrucciones: 'Administrar con alimento'
-                    },
-                    {
-                        nombre: 'Antihistamínico',
-                        dosis: '10mg',
-                        frecuencia: 'Cada 24 horas',
-                        duracion: '5 días',
-                        instrucciones: 'Administrar en la noche'
-                    }
-                ]
-            };
+            throw new Error('No se pudo cargar la receta. Inténtalo de nuevo.');
         }
     }
 
     mostrarDetalleReceta(receta) {
         const container = document.getElementById('receta-detalle');
         if (!container) return;
+        const e = window.escaparHtml;
 
         container.innerHTML = `
             <div class="receta-print">
                 <div class="print-header">
                     <h1>RECETA MÉDICA VETERINARIA</h1>
-                    <div class="clinic-info">Clínica Veterinaria - Tel: (123) 456-7890</div>
+                    <div class="clinic-info">${e(window.RECETAS_CLINICA)}</div>
                 </div>
                 
                 <div class="print-section">
                     <h3>Información del Paciente</h3>
                     <div class="print-grid">
                         <div class="print-item">
-                            <label>Paciente:</label> ${receta.mascota?.nombre || 'N/A'}
+                            <label>Paciente:</label> ${e(receta.mascota?.nombre || 'N/A')}
                         </div>
                         <div class="print-item">
-                            <label>Propietario:</label> ${receta.propietario?.nombre || 'N/A'}
+                            <label>Propietario:</label> ${e(receta.propietario?.nombre || 'N/A')}
                         </div>
                         <div class="print-item">
-                            <label>Especie:</label> ${receta.mascota?.especie || 'N/A'}
+                            <label>Especie:</label> ${e(receta.mascota?.especie || 'N/A')}
                         </div>
                         <div class="print-item">
-                            <label>Edad/Peso:</label> ${receta.mascota?.edad || 'N/A'} años / ${receta.mascota?.peso || 'N/A'} kg
+                            <label>Edad/Peso:</label> ${e(receta.mascota?.edad || 'N/A')} años / ${e(receta.mascota?.peso || 'N/A')} kg
                         </div>
                     </div>
                 </div>
@@ -752,7 +717,7 @@ class RecetasManager {
                 <div class="print-section">
                     <h3>Diagnóstico y Tratamiento</h3>
                     <div class="print-item">
-                        <label>Diagnóstico:</label> ${receta.diagnostico || 'N/A'}
+                        <label>Diagnóstico:</label> ${e(receta.diagnostico || 'N/A')}
                     </div>
                     <div class="print-item">
                         <label>Fecha Emisión:</label> ${this.formatearFecha(receta.fecha_emision)}
@@ -769,12 +734,12 @@ class RecetasManager {
                     <h3>Medicamentos Recetados</h3>
                     ${receta.medicamentos?.map(med => `
                         <div class="medicamento-print">
-                            <h4>${med.nombre}</h4>
+                            <h4>${e(med.nombre)}</h4>
                             <div class="medicamento-details">
-                                <div><strong>Dosis:</strong> ${med.dosis}</div>
-                                <div><strong>Frecuencia:</strong> ${med.frecuencia}</div>
-                                <div><strong>Duración:</strong> ${med.duracion}</div>
-                                ${med.instrucciones ? `<div><strong>Instrucciones:</strong> ${med.instrucciones}</div>` : ''}
+                                <div><strong>Dosis:</strong> ${e(med.dosis)}</div>
+                                <div><strong>Frecuencia:</strong> ${e(med.frecuencia)}</div>
+                                <div><strong>Duración:</strong> ${e(med.duracion)}</div>
+                                ${med.instrucciones ? `<div><strong>Instrucciones:</strong> ${e(med.instrucciones)}</div>` : ''}
                             </div>
                         </div>
                     `).join('') || '<p>No hay medicamentos registrados</p>'}
@@ -782,19 +747,18 @@ class RecetasManager {
                 
                 <div class="print-section">
                     <h3>Instrucciones Generales</h3>
-                    <p>${receta.instrucciones || 'No hay instrucciones especificadas'}</p>
+                    <p>${e(receta.instrucciones || 'No hay instrucciones especificadas')}</p>
                     ${receta.observaciones ? `
                         <h4>Observaciones:</h4>
-                        <p>${receta.observaciones}</p>
+                        <p>${e(receta.observaciones)}</p>
                     ` : ''}
                 </div>
                 
                 <div class="print-footer">
                     <div class="firma-medico">
                         <div class="firma-line"></div>
-                        <div>${receta.medico?.nombre || 'Médico no asignado'}</div>
-                        <div>${receta.medico?.especialidad || 'Especialidad no especificada'}</div>
-                        <div>CVME: ${Math.random().toString(36).substr(2, 8).toUpperCase()}</div>
+                        <div>${e(receta.medico?.nombre || 'Médico no asignado')}</div>
+                        <div>${e(receta.medico?.especialidad || 'Especialidad no especificada')}</div>
                     </div>
                 </div>
             </div>
@@ -828,7 +792,7 @@ class RecetasManager {
 
         container.innerHTML = `
             <div class="pagination-info">
-                Mostrando ${this.recetas.length} de ${this.recetas.length} registros
+                Mostrando ${this.recetas.length} de ${this.totalRecetas} registros
             </div>
             <div class="pagination">
                 ${this.generarBotonesPaginacion()}
@@ -927,7 +891,7 @@ class RecetasManager {
 
             XLSX.utils.book_append_sheet(wb, ws, 'Recetas');
 
-            const fecha = new Date().toISOString().split('T')[0];
+            const fecha = this.fechaLocal();
             XLSX.writeFile(wb, `Recetas_VeteClini_${fecha}.xlsx`);
 
         } catch (error) {
@@ -941,33 +905,32 @@ class RecetasManager {
         }
     }
 
-    actualizarEstadisticas() {
-        const total     = this.recetas.length;
-        const activas   = this.recetas.filter(r => r.estado === 'activa').length;
-        const porVencer = this.recetas.filter(r => r.estado === 'por_vencer').length;
-        const expiradas = this.recetas.filter(r => r.estado === 'expirada').length;
-
-        const totalElement     = document.getElementById('total-recetas');
-        const activasElement   = document.getElementById('recetas-activas');
-        const porVencerElement = document.getElementById('recetas-expiradas');
-        const expiradasElement = document.getElementById('recetas-vencidas');
-
-        if (totalElement)     totalElement.textContent     = total;
-        if (activasElement)   activasElement.textContent   = activas;
-        if (porVencerElement) porVencerElement.textContent = porVencer;
-        if (expiradasElement) expiradasElement.textContent = expiradas;
+    // Totales de todas las recetas, no solo de la página visible
+    async actualizarEstadisticas() {
+        const response = await fetch('/api/recetas/estadisticas', { headers: { Accept: 'application/json' } });
+        const totales = await window.leerRespuesta(response);
+        const casillas = {
+            'total-recetas': totales.total,
+            'recetas-activas': totales.activas,
+            'recetas-expiradas': totales.por_expirar,
+            'recetas-vencidas': totales.expiradas,
+        };
+        Object.entries(casillas).forEach(([id, valor]) => {
+            const elemento = document.getElementById(id);
+            if (elemento) elemento.textContent = valor;
+        });
     }
 
     mostrarExito(mensaje) {
         // Puedes reemplazar esto con tu sistema de notificaciones
         console.log('✅ ' + mensaje);
-        alert('✅ ' + mensaje);
+        window.avisar(mensaje, 'success');
     }
 
     mostrarError(mensaje) {
         // Puedes reemplazar esto con tu sistema de notificaciones
         console.error('❌ ' + mensaje);
-        alert('❌ ' + mensaje);
+        window.avisar(mensaje, 'error');
     }
 }
 

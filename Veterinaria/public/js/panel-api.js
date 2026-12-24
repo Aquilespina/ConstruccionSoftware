@@ -17,22 +17,10 @@ window.panelApi = {
         }
 
         const respuesta = await fetch(url, opciones);
-        if (respuesta.status === 401 || respuesta.status === 419) {
-            throw new Error('Tu sesión terminó. Recarga la página e inicia sesión de nuevo.');
-        }
-        const json = await respuesta.json().catch(() => ({}));
-        if (!respuesta.ok) {
-            throw new Error(json.errors
-                ? Object.values(json.errors).flat().join(' ')
-                : (respuesta.status === 409 && json.message) || 'No se pudo completar la operación.');
-        }
-        return json;
+        return window.leerRespuesta(respuesta);
     },
 
-    escapar(texto) {
-        const mapa = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
-        return String(texto ?? '').replace(/[&<>"']/g, (c) => mapa[c]);
-    },
+    escapar: (texto) => window.escaparHtml(texto),
 
     mensaje(contenedor, texto, tipo) {
         const alerta = document.createElement('div');

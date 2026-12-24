@@ -4,397 +4,103 @@ namespace App\Http\Controllers\Honorarios;
 
 use App\Http\Controllers\Controller;
 use Illuminate\Http\Request;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
 use App\Models\Mascota\Mascota;
 use Barryvdh\DomPDF\Facade\Pdf;
 
 class HonorariosController extends Controller
 {
-    /**
-     * Display a listing of the resource.
-     */
+    // Topes de las columnas DECIMAL(8,2) y DECIMAL(10,2)
+    private const IMPORTE_MAXIMO = 999999.99;
+
+    private const TOTAL_MAXIMO = 99999999.99;
+
     public function index()
     {
-        try {
-            $honorarios = DB::table('honorario as h')
-                ->join('mascota as m', 'h.id_mascota', '=', 'm.id_mascota')
-                ->join('propietario as p', 'm.id_propietario', '=', 'p.id_propietario')
-                ->leftJoin('hospitalizacion as hosp', 'h.id_hospitalizacion', '=', 'hosp.id_hospitalizacion')
-                ->select(
-                    'h.id_honorario',
-                    'h.id_mascota',
-                    'h.fecha_ingreso',
-                    'h.fecha_corte',
-                    'h.subtotal',
-                    'h.total_pagado',
-                    'h.saldo_pendiente',
-                    'h.estado',
-                    'm.nombre as mascota_nombre',
-                    'm.especie',
-                    'p.nombre as propietario_nombre',
-                    'p.telefono as propietario_telefono',
-                    'hosp.fecha_ingreso as hospitalizacion_fecha'
-                )
-                ->orderBy('h.fecha_ingreso', 'desc')
-                ->get();
+        $honorarios = $this->consulta()
+            ->select(
+                'h.*', 'm.nombre as mascota_nombre', 'm.especie',
+                'p.nombre as propietario_nombre', 'p.telefono as propietario_telefono',
+                'hosp.fecha_ingreso as hospitalizacion_fecha'
+            )
+            ->orderByDesc('h.fecha_ingreso')
+            ->get();
 
-            // Obtener datos para el formulario
-            $mascotas = Mascota::getMascotasConPropietarios();
-            $hospitalizaciones = $this->getHospitalizacionesActivas();
-
-            return view('dash.recepcion.honorarios', compact('honorarios', 'mascotas', 'hospitalizaciones'));
-        } catch (\Exception $e) {
-            return view('dash.recepcion.honorarios', [
-                'honorarios' => collect(),
-                'mascotas' => collect(),
-                'hospitalizaciones' => collect()
-            ]);
-        }
+        return view('dash.recepcion.honorarios', [
+            'honorarios' => $honorarios,
+            'mascotas' => Mascota::getMascotasConPropietarios(),
+            'hospitalizaciones' => $this->getHospitalizacionesActivas(),
+        ]);
     }
 
-    /**
-     * Store a newly created resource in storage.
-     */
     public function store(Request $request)
     {
-        try {
-            $validatedData = $request->validate([
-                'id_mascota' => 'required|exists:mascota,id_mascota',
-                'id_hospitalizacion' => 'nullable|exists:hospitalizacion,id_hospitalizacion',
-                'fecha_ingreso' => 'required|date|before_or_equal:today',
-                'fecha_corte' => 'nullable|date|after_or_equal:fecha_ingreso',
-                'detalles' => 'required|array|min:1',
-                'detalles.*.concepto' => ['required', 'string', 'max:200', 'regex:/\S/'],
-                'detalles.*.cantidad' => 'required|integer|min:1|max:9999',
-                'detalles.*.precio_unitario' => 'required|numeric|min:0.01|max:999999.99|decimal:0,2'
-            ], $this->mensajesValidacionHonorario());
+        [$cabecera, $detalles] = $this->validarHonorario($request);
 
-            DB::beginTransaction();
+        $id = DB::transaction(function () use ($cabecera, $detalles) {
+            $id = DB::table('honorario')->insertGetId($cabecera + [
+                'total_pagado' => 0,
+                'saldo_pendiente' => $cabecera['subtotal'],
+                'estado' => 'Pendiente',
+            ], 'id_honorario');
+            $this->guardarDetalles($id, $detalles);
 
-            // Calcular subtotal
-            $subtotal = 0;
-            foreach ($validatedData['detalles'] as $detalle) {
-                $subtotal += $detalle['cantidad'] * $detalle['precio_unitario'];
-            }
+            return $id;
+        });
 
-            // Crear honorario
-            $honorarioId = DB::table('honorario')->insertGetId([
-                'id_mascota' => $validatedData['id_mascota'],
-                'id_hospitalizacion' => $validatedData['id_hospitalizacion'] ?? null,
-                'fecha_ingreso' => $validatedData['fecha_ingreso'],
-                'fecha_corte' => $validatedData['fecha_corte'] ?? null,
-                'subtotal' => $subtotal,
-                'total_pagado' => 0.00,
-                'saldo_pendiente' => $subtotal,
-                'estado' => 'Pendiente'
-            ]);
-
-            // Crear detalles
-            foreach ($validatedData['detalles'] as $detalle) {
-                $importe = $detalle['cantidad'] * $detalle['precio_unitario'];
-                
-                DB::table('detalle_honorario')->insert([
-                    'id_honorario' => $honorarioId,
-                    'concepto' => $detalle['concepto'],
-                    'cantidad' => $detalle['cantidad'],
-                    'precio_unitario' => $detalle['precio_unitario'],
-                    'importe' => $importe,
-                    'fecha_pago' => null,
-                    'monto_pagado' => null,
-                    'tipo_pago' => null
-                ]);
-            }
-
-            DB::commit();
-
-            // Si es una petición AJAX, devolver JSON
-            if ($request->expectsJson() || $request->header('X-Requested-With') === 'XMLHttpRequest') {
-                return response()->json([
-                    'success' => true,
-                    'message' => 'Honorario registrado exitosamente',
-                    'id_honorario' => $honorarioId
-                ]);
-            }
-            
-            return redirect()->route('honorarios.honorarios.index')
-                ->with('success', 'Honorario registrado exitosamente');
-
-        } catch (\Illuminate\Validation\ValidationException $e) {
-            DB::rollBack();
-            if ($request->expectsJson() || $request->header('X-Requested-With') === 'XMLHttpRequest') {
-                return response()->json([
-                    'success' => false,
-                    'message' => 'Datos de validación incorrectos',
-                    'errors' => $e->errors()
-                ], 422);
-            }
-            throw $e;
-        } catch (\Exception $e) {
-            DB::rollBack();
-            if ($request->expectsJson() || $request->header('X-Requested-With') === 'XMLHttpRequest') {
-                return response()->json([
-                    'success' => false,
-                    'message' => 'Error al registrar el honorario: ' . $e->getMessage()
-                ], 500);
-            }
-            
-            return redirect()->back()
-                ->with('error', 'Error al registrar el honorario: ' . $e->getMessage())
-                ->withInput();
-        }
+        return $this->responder($request, 'Honorario registrado correctamente', ['id_honorario' => $id]);
     }
 
-    /**
-     * Display the specified resource.
-     */
     public function show(string $id)
     {
-        try {
-            $honorario = DB::table('honorario as h')
-                ->join('mascota as m', 'h.id_mascota', '=', 'm.id_mascota')
-                ->join('propietario as p', 'm.id_propietario', '=', 'p.id_propietario')
-                ->leftJoin('hospitalizacion as hosp', 'h.id_hospitalizacion', '=', 'hosp.id_hospitalizacion')
-                ->where('h.id_honorario', $id)
-                ->select(
-                    'h.*',
-                    'm.nombre as mascota_nombre',
-                    'm.especie',
-                    'm.raza',
-                    'm.años as edad',
-                    'p.nombre as propietario_nombre',
-                    'p.telefono as propietario_telefono',
-                    'p.direccion as propietario_direccion',
-                    'hosp.fecha_ingreso as hospitalizacion_fecha'
-                )
-                ->first();
-
-            if (!$honorario) {
-                return redirect()->route('honorarios.honorarios.index')
-                    ->with('error', 'Honorario no encontrado');
-            }
-
-            $detalles = DB::table('detalle_honorario')
-                ->where('id_honorario', $id)
-                ->orderBy('id_detalle', 'asc')
-                ->get();
-
-            $pagos = DB::table('pago_honorario')
-                ->where('id_honorario', $id)
-                ->orderBy('fecha_pago', 'asc')
-                ->get();
-
-            $totalPagadoReal  = $pagos->sum('monto');
-            $saldoPendiente   = $honorario->subtotal - $totalPagadoReal;
-            $porcentajePagado = $honorario->subtotal > 0
-                ? ($totalPagadoReal / $honorario->subtotal * 100)
-                : 0;
-
-            $detallesConEstado = $this->calcularEstadoPagosDetalles($detalles, $pagos);
-
-            $mascotas          = Mascota::getMascotasConPropietarios();
-            $hospitalizaciones = $this->getHospitalizacionesActivas();
-
-            return view('honorarios.show', compact(
-                'honorario',
-                'detallesConEstado',
-                'pagos',
-                'totalPagadoReal',
-                'saldoPendiente',
-                'porcentajePagado',
-                'mascotas',
-                'hospitalizaciones'
-            ));
-        } catch (\Exception $e) {
-            return redirect()->route('honorarios.honorarios.index')
-                ->with('error', 'Error al cargar el honorario');
+        $honorario = $this->buscar($id);
+        if (! $honorario) {
+            return redirect()->route('honorarios.honorarios.index')->with('error', 'Honorario no encontrado');
         }
+
+        return view('honorarios.show', $this->estadoDeCuenta($honorario) + [
+            'mascotas' => Mascota::getMascotasConPropietarios(),
+            'hospitalizaciones' => $this->getHospitalizacionesActivas(),
+        ]);
     }
 
-    /**
-     * Show the form for editing the specified resource.
-     */
-    public function edit(string $id)
+    // Se edita en un modal: devuelve los datos para rellenarlo
+    public function edit(Request $request, string $id)
     {
-        try {
-            // Obtener honorario con información relacionada
-            $honorario = DB::table('honorario as h')
-                ->join('mascota as m', 'h.id_mascota', '=', 'm.id_mascota')
-                ->join('propietario as p', 'm.id_propietario', '=', 'p.id_propietario')
-                ->leftJoin('hospitalizacion as hosp', 'h.id_hospitalizacion', '=', 'hosp.id_hospitalizacion')
-                ->where('h.id_honorario', $id)
-                ->select(
-                    'h.*',
-                    'm.nombre as mascota_nombre',
-                    'm.especie',
-                    'm.raza',
-                    'm.años',
-                    'p.nombre as propietario_nombre',
-                    'p.telefono as propietario_telefono',
-                    'p.direccion as propietario_direccion',
-                    'hosp.fecha_ingreso as hospitalizacion_fecha'
-                )
-                ->first();
-
-            if (!$honorario) {
-                return redirect()->route('honorarios.honorarios.index')
-                    ->with('error', 'Honorario no encontrado');
-            }
-
-            // Obtener detalles del honorario
-            $detalles = DB::table('detalle_honorario')
-                ->where('id_honorario', $id)
-                ->get();
-
-            // Obtener datos para el formulario
-            $mascotas = Mascota::getMascotasConPropietarios();
-            $hospitalizaciones = $this->getHospitalizacionesActivas();
-
-            // Si es una petición AJAX, devolver JSON para modal
-            if (request()->expectsJson() || request()->header('X-Requested-With') === 'XMLHttpRequest') {
-                return response()->json([
-                    'success' => true,
-                    'honorario' => $honorario,
-                    'detalles' => $detalles,
-                    'mascotas' => $mascotas,
-                    'hospitalizaciones' => $hospitalizaciones
-                ]);
-            }
-
-            return view('honorarios.edit', compact('honorario', 'detalles', 'mascotas', 'hospitalizaciones'));
-        } catch (\Exception $e) {
-            if (request()->expectsJson() || request()->header('X-Requested-With') === 'XMLHttpRequest') {
-                return response()->json([
-                    'success' => false,
-                    'message' => 'Error al cargar el honorario: ' . $e->getMessage()
-                ], 500);
-            }
-
-            return redirect()->route('honorarios.honorarios.index')
-                ->with('error', 'Error al cargar el honorario para edición');
+        if (! $this->esAjax($request)) {
+            return redirect()->route('honorarios.honorarios.show', $id);
         }
+
+        $honorario = $this->buscar($id);
+
+        return $honorario
+            ? response()->json(['success' => true, 'honorario' => $honorario, 'detalles' => $this->detalles($id)])
+            : $this->noEncontrado();
     }
 
-    /**
-     * Update the specified resource in storage.
-     */
     public function update(Request $request, string $id)
     {
-        try {
-            $validatedData = $request->validate([
-                'id_mascota' => 'required|exists:mascota,id_mascota',
-                'id_hospitalizacion' => 'nullable|exists:hospitalizacion,id_hospitalizacion',
-                'fecha_ingreso' => 'required|date|before_or_equal:today',
-                'fecha_corte' => 'nullable|date|after_or_equal:fecha_ingreso',
-                'detalles' => 'required|array|min:1',
-                'detalles.*.concepto' => ['required', 'string', 'max:200', 'regex:/\S/'],
-                'detalles.*.cantidad' => 'required|integer|min:1|max:9999',
-                'detalles.*.precio_unitario' => 'required|numeric|min:0.01|max:999999.99|decimal:0,2'
-            ], $this->mensajesValidacionHonorario());
+        [$cabecera, $detalles] = $this->validarHonorario($request);
 
-            DB::beginTransaction();
+        DB::transaction(function () use ($id, $cabecera, $detalles) {
+            abort_if(! DB::table('honorario')->where('id_honorario', $id)->lockForUpdate()->first(), 404, 'Honorario no encontrado');
 
-            // Verificar que el honorario existe
-            $honorario = DB::table('honorario')->where('id_honorario', $id)->first();
-            if (!$honorario) {
-                throw new \Exception('Honorario no encontrado');
-            }
-
-            // Calcular nuevo subtotal
-            $subtotal = 0;
-            foreach ($validatedData['detalles'] as $detalle) {
-                $subtotal += $detalle['cantidad'] * $detalle['precio_unitario'];
-            }
-
-            // Actualizar honorario principal
-            DB::table('honorario')
-                ->where('id_honorario', $id)
-                ->update([
-                    'id_mascota' => $validatedData['id_mascota'],
-                    'id_hospitalizacion' => $validatedData['id_hospitalizacion'] ?? null,
-                    'fecha_ingreso' => $validatedData['fecha_ingreso'],
-                    'fecha_corte' => $validatedData['fecha_corte'] ?? null,
-                    'subtotal' => $subtotal,
-                    'saldo_pendiente' => $subtotal - $honorario->total_pagado
-                ]);
-
-            // Eliminar todos los detalles existentes
-            DB::table('detalle_honorario')
-                ->where('id_honorario', $id)
-                ->delete();
-
-            // Crear nuevos detalles
-            foreach ($validatedData['detalles'] as $detalle) {
-                $importe = $detalle['cantidad'] * $detalle['precio_unitario'];
-                
-                DB::table('detalle_honorario')->insert([
-                    'id_honorario' => $id,
-                    'concepto' => $detalle['concepto'],
-                    'cantidad' => $detalle['cantidad'],
-                    'precio_unitario' => $detalle['precio_unitario'],
-                    'importe' => $importe,
-                    'fecha_pago' => null,
-                    'monto_pagado' => null,
-                    'tipo_pago' => null
+            $pagado = round((float) DB::table('pago_honorario')->where('id_honorario', $id)->sum('monto'), 2);
+            if ($cabecera['subtotal'] < $pagado) {
+                throw ValidationException::withMessages([
+                    'detalles' => 'El total no puede ser menor que lo ya pagado ($'.number_format($pagado, 2).').',
                 ]);
             }
 
-            // Recalcular estado del honorario basado en el historial de pagos
-            $totalPagadoReal = DB::table('pago_honorario')
-                ->where('id_honorario', $id)
-                ->sum('monto') ?? 0;
+            DB::table('honorario')->where('id_honorario', $id)->update($cabecera);
+            DB::table('detalle_honorario')->where('id_honorario', $id)->delete();
+            $this->guardarDetalles((int) $id, $detalles);
+            $this->actualizarSaldos($id, $cabecera['subtotal']);
+        });
 
-            $saldoPendiente = $subtotal - $totalPagadoReal;
-            $estado = 'Pendiente';
-            if ($saldoPendiente <= 0) {
-                $estado = 'Pagado';
-            } elseif ($totalPagadoReal > 0) {
-                $estado = 'Parcial';
-            }
-
-            DB::table('honorario')
-                ->where('id_honorario', $id)
-                ->update([
-                    'total_pagado' => $totalPagadoReal,
-                    'saldo_pendiente' => $saldoPendiente,
-                    'estado' => $estado
-                ]);
-
-            DB::commit();
-
-            // Si es una petición AJAX, devolver JSON
-            if ($request->expectsJson() || $request->header('X-Requested-With') === 'XMLHttpRequest') {
-                return response()->json([
-                    'success' => true,
-                    'message' => 'Honorario actualizado exitosamente'
-                ]);
-            }
-            
-            return redirect()->route('honorarios.honorarios.index')
-                ->with('success', 'Honorario actualizado exitosamente');
-
-        } catch (\Illuminate\Validation\ValidationException $e) {
-            DB::rollBack();
-            if ($request->expectsJson() || $request->header('X-Requested-With') === 'XMLHttpRequest') {
-                return response()->json([
-                    'success' => false,
-                    'message' => 'Datos de validación incorrectos',
-                    'errors' => $e->errors()
-                ], 422);
-            }
-            throw $e;
-        } catch (\Exception $e) {
-            DB::rollBack();
-            if ($request->expectsJson() || $request->header('X-Requested-With') === 'XMLHttpRequest') {
-                return response()->json([
-                    'success' => false,
-                    'message' => 'Error al actualizar el honorario: ' . $e->getMessage()
-                ], 500);
-            }
-            
-            return redirect()->back()
-                ->with('error', 'Error al actualizar el honorario: ' . $e->getMessage())
-                ->withInput();
-        }
+        return $this->responder($request, 'Honorario actualizado correctamente');
     }
 
     /**
@@ -402,169 +108,44 @@ class HonorariosController extends Controller
      */
     public function registrarPago(Request $request, string $id)
     {
-        try {
-            // Validar datos de entrada
-            $validatedData = $request->validate([
-                'monto' => 'required|numeric|min:0.01|max:99999999.99|decimal:0,2',
-                'tipo_pago' => 'required|in:Efectivo,Tarjeta,Transferencia',
-                'notas' => 'nullable|string|max:500'
-            ], [
-                'monto.required' => 'El monto es obligatorio.',
-                'monto.numeric' => 'El monto debe ser un valor numérico.',
-                'monto.min' => 'El monto debe ser mayor a 0.',
-                'monto.max' => 'El monto excede el valor máximo permitido.',
-                'monto.decimal' => 'El monto admite máximo 2 decimales.',
-                'tipo_pago.required' => 'Debe seleccionar un tipo de pago.',
-                'tipo_pago.in' => 'El tipo de pago seleccionado no es válido.',
-                'notas.max' => 'Las notas no pueden exceder 500 caracteres.'
-            ]);
+        $datos = $request->validate([
+            'monto' => 'required|numeric|min:0.01|max:99999999.99|decimal:0,2',
+            'tipo_pago' => 'required|in:Efectivo,Tarjeta,Transferencia',
+            'notas' => 'nullable|string|max:500',
+        ], [
+            'monto.required' => 'El monto es obligatorio.',
+            'monto.numeric' => 'El monto debe ser un valor numérico.',
+            'monto.min' => 'El monto debe ser mayor a 0.',
+            'monto.max' => 'El monto excede el valor máximo permitido.',
+            'monto.decimal' => 'El monto admite máximo 2 decimales.',
+            'tipo_pago.required' => 'Debe seleccionar un tipo de pago.',
+            'tipo_pago.in' => 'El tipo de pago seleccionado no es válido.',
+            'notas.max' => 'Las notas no pueden exceder 500 caracteres.',
+        ]);
 
-            // Convertir tipo_pago a formato de base de datos (minúscula)
-            $metodoPagoDB = strtolower($validatedData['tipo_pago']);
+        $resultado = DB::transaction(function () use ($id, $datos) {
+            // Con la fila bloqueada, dos pagos simultáneos no pueden superar el saldo
+            $honorario = DB::table('honorario')->where('id_honorario', $id)->lockForUpdate()->first();
+            abort_if(! $honorario, 404, 'Honorario no encontrado');
 
-            DB::beginTransaction();
-
-            // Obtener el honorario actual
-            $honorario = DB::table('honorario')->where('id_honorario', $id)->first();
-            if (!$honorario) {
-                return response()->json([
-                    'success' => false,
-                    'message' => 'Honorario no encontrado'
-                ], 404);
-            }
-
-            // Verificar que el monto no exceda el saldo pendiente
-            if ($validatedData['monto'] > $honorario->saldo_pendiente) {
-                return response()->json([
-                    'success' => false,
-                    'message' => "El monto ({$validatedData['monto']}) no puede ser mayor al saldo pendiente ({$honorario->saldo_pendiente})"
-                ], 400);
-            }
-
-            // Obtener detalles del honorario ordenados por ID (primeros conceptos primero)
-            $detalles = DB::table('detalle_honorario')
-                ->where('id_honorario', $id)
-                ->orderBy('id_detalle', 'asc')
-                ->get();
-
-            // Distribuir el pago entre los conceptos
-            $montoPendienteDistribuir = $validatedData['monto'];
-            $conceptosActualizados = [];
-            
-            foreach ($detalles as $detalle) {
-                if ($montoPendienteDistribuir <= 0) break;
-                
-                // Calcular cuánto falta por pagar de este concepto
-                $montoPagadoAnterior = $detalle->monto_pagado ?? 0;
-                $saldoConcepto = $detalle->importe - $montoPagadoAnterior;
-                
-                if ($saldoConcepto > 0) {
-                    // Determinar cuánto pagar a este concepto
-                    $montoPagarConcepto = min($montoPendienteDistribuir, $saldoConcepto);
-                    $nuevoMontoPagadoConcepto = $montoPagadoAnterior + $montoPagarConcepto;
-                    
-                    // Determinar estado del concepto (calculado dinámicamente)
-                    $estadoConcepto = 'Pendiente';
-                    if ($nuevoMontoPagadoConcepto >= $detalle->importe) {
-                        $estadoConcepto = 'Pagado';
-                    } elseif ($nuevoMontoPagadoConcepto > 0) {
-                        $estadoConcepto = 'Parcial';
-                    }
-                    
-                    // Actualizar el detalle del concepto
-                    DB::table('detalle_honorario')
-                        ->where('id_detalle', $detalle->id_detalle)
-                        ->update([
-                            'monto_pagado' => $nuevoMontoPagadoConcepto,
-                            'fecha_pago' => $estadoConcepto !== 'Pendiente' ? now() : null,
-                            'tipo_pago' => $estadoConcepto !== 'Pendiente' ? $validatedData['tipo_pago'] : null
-                        ]);
-                    
-                    $conceptosActualizados[] = [
-                        'concepto' => $detalle->concepto,
-                        'monto_pagado' => $montoPagarConcepto,
-                        'estado' => $estadoConcepto,
-                        'saldo_restante' => $detalle->importe - $nuevoMontoPagadoConcepto
-                    ];
-                    
-                    $montoPendienteDistribuir -= $montoPagarConcepto;
-                }
-            }
-
-            // Calcular nuevos totales del honorario
-            $nuevoTotalPagado = $honorario->total_pagado + $validatedData['monto'];
-            $nuevoSaldoPendiente = $honorario->subtotal - $nuevoTotalPagado;
-            
-            // Determinar el estado general del honorario
-            $estado = 'Pendiente';
-            if ($nuevoSaldoPendiente <= 0) {
-                $estado = 'Pagado';
-                $nuevoSaldoPendiente = 0; // Evitar valores negativos
-            } elseif ($nuevoTotalPagado > 0) {
-                $estado = 'Parcial';
-            }
-
-            // Actualizar honorario
-            $updated = DB::table('honorario')
-                ->where('id_honorario', $id)
-                ->update([
-                    'total_pagado' => $nuevoTotalPagado,
-                    'saldo_pendiente' => $nuevoSaldoPendiente,
-                    'estado' => $estado
+            if (round((float) $datos['monto'], 2) > round((float) $honorario->saldo_pendiente, 2)) {
+                throw ValidationException::withMessages([
+                    'monto' => 'El monto no puede ser mayor que el saldo pendiente ($'.number_format((float) $honorario->saldo_pendiente, 2).').',
                 ]);
+            }
 
-            // Registrar el pago en la tabla de pagos
             $pagoId = DB::table('pago_honorario')->insertGetId([
                 'id_honorario' => $id,
-                'monto' => $validatedData['monto'],
-                'metodo_pago' => $metodoPagoDB, // Usar metodo_pago en lugar de tipo_pago
-                'observaciones' => $validatedData['notas'] ?? null, // Usar observaciones en lugar de notas
-                'fecha_pago' => now()
-            ]);
+                'monto' => $datos['monto'],
+                'metodo_pago' => strtolower($datos['tipo_pago']),
+                'observaciones' => $datos['notas'] ?? null,
+                'fecha_pago' => now(),
+            ], 'id_pago');
 
-            DB::commit();
+            return ['pago_id' => $pagoId] + $this->actualizarSaldos($id, (float) $honorario->subtotal, $datos['tipo_pago']);
+        });
 
-            return response()->json([
-                'success' => true,
-                'message' => 'Pago registrado exitosamente',
-                'data' => [
-                    'nuevo_saldo' => $nuevoSaldoPendiente,
-                    'nuevo_estado' => $estado,
-                    'total_pagado' => $nuevoTotalPagado,
-                    'monto_pago' => $validatedData['monto'],
-                    'pago_id' => $pagoId,
-                    'updated_rows' => $updated,
-                    'conceptos_actualizados' => $conceptosActualizados,
-                    'resumen_pago' => [
-                        'conceptos_pagados' => count(array_filter($conceptosActualizados, function($c) { return $c['estado'] === 'Pagado'; })),
-                        'conceptos_parciales' => count(array_filter($conceptosActualizados, function($c) { return $c['estado'] === 'Parcial'; })),
-                        'monto_distribuido' => $validatedData['monto'] - $montoPendienteDistribuir
-                    ]
-                ]
-            ]);
-
-        } catch (\Illuminate\Validation\ValidationException $e) {
-            DB::rollBack();
-            if ($request->expectsJson() || $request->header('X-Requested-With') === 'XMLHttpRequest') {
-                return response()->json([
-                    'success' => false,
-                    'message' => 'Datos de validación incorrectos',
-                    'errors' => $e->errors()
-                ], 422);
-            }
-            throw $e;
-        } catch (\Exception $e) {
-            DB::rollBack();
-            if ($request->expectsJson() || $request->header('X-Requested-With') === 'XMLHttpRequest') {
-                return response()->json([
-                    'success' => false,
-                    'message' => 'Error al registrar el pago: ' . $e->getMessage()
-                ], 500);
-            }
-            
-            return redirect()->back()
-                ->with('error', 'Error al registrar el pago: ' . $e->getMessage());
-        }
+        return $this->responder($request, 'Pago registrado correctamente', ['data' => $resultado]);
     }
 
     /**
@@ -572,141 +153,186 @@ class HonorariosController extends Controller
      */
     public function getInfoPago(string $id)
     {
-        try {
-            $honorario = DB::table('honorario as h')
-                ->join('mascota as m', 'h.id_mascota', '=', 'm.id_mascota')
-                ->join('propietario as p', 'm.id_propietario', '=', 'p.id_propietario')
-                ->where('h.id_honorario', $id)
-                ->select(
-                    'h.*',
-                    'm.nombre as mascota_nombre',
-                    'm.especie',
-                    'p.nombre as propietario_nombre'
-                )
-                ->first();
-
-            if (!$honorario) {
-                return response()->json(['error' => 'Honorario no encontrado'], 404);
-            }
-
-            $detalles = DB::table('detalle_honorario')
-                ->where('id_honorario', $id)
-                ->get();
-
-            // Calcular el estado de cada concepto dinámicamente
-            $detallesConEstado = $detalles->map(function ($detalle) {
-                $montoPagado = $detalle->monto_pagado ?? 0;
-                $estado = 'Pendiente';
-                
-                if ($montoPagado >= $detalle->importe) {
-                    $estado = 'Pagado';
-                } elseif ($montoPagado > 0) {
-                    $estado = 'Parcial';
-                }
-                
-                return (object) array_merge((array) $detalle, [
-                    'estado_calculado' => $estado,
-                    'porcentaje_pagado' => $detalle->importe > 0 ? ($montoPagado / $detalle->importe * 100) : 0,
-                    'saldo_pendiente_concepto' => $detalle->importe - $montoPagado
-                ]);
-            });
-
-            return response()->json([
-                'success' => true,
-                'honorario' => $honorario,
-                'detalles' => $detallesConEstado
-            ]);
-        } catch (\Exception $e) {
-            return response()->json([
-                'success' => false,
-                'message' => 'Error al obtener información del honorario'
-            ], 500);
+        $honorario = $this->buscar($id);
+        if (! $honorario) {
+            return $this->noEncontrado();
         }
+
+        return response()->json([
+            'success' => true,
+            'honorario' => $honorario,
+            'detalles' => $this->estadoDeCuenta($honorario)['detallesConEstado']->map(fn ($d) => (array) $d + [
+                'estado_calculado' => $d->estado_pago,
+                'porcentaje_pagado' => $d->importe > 0 ? $d->monto_pagado / $d->importe * 100 : 0,
+            ]),
+        ]);
     }
 
     /**
-     * Generar PDF del honorario
+     * Generar PDF del honorario. Solo lee: descargarlo no cambia ningún importe.
      */
     public function generarPDF(string $id)
     {
-        try {
-            $honorario = DB::table('honorario as h')
-                ->join('mascota as m', 'h.id_mascota', '=', 'm.id_mascota')
-                ->join('propietario as p', 'm.id_propietario', '=', 'p.id_propietario')
-                ->leftJoin('hospitalizacion as hosp', 'h.id_hospitalizacion', '=', 'hosp.id_hospitalizacion')
-                ->where('h.id_honorario', $id)
-                ->select(
-                    'h.*',
-                    'm.nombre as mascota_nombre',
-                    'm.especie',
-                    'm.raza',
-                    'm.años as edad',
-                    'p.nombre as propietario_nombre',
-                    'p.telefono as propietario_telefono',
-                    'p.direccion as propietario_direccion',
-                    'hosp.fecha_ingreso as hospitalizacion_fecha'
-                )
-                ->first();
-
-            if (!$honorario) {
-                return response()->json(['error' => 'Honorario no encontrado'], 404);
-            }
-
-            // Obtener los detalles del honorario con columnas específicas
-            $detalles = DB::table('detalle_honorario')
-                ->where('id_honorario', $id)
-                ->select(
-                    'id_detalle',
-                    'id_honorario', 
-                    'concepto',
-                    'cantidad',
-                    'precio_unitario',
-                    'importe',
-                    'fecha_pago',
-                    'monto_pagado',
-                    'tipo_pago'
-                )
-                ->get();
-
-            if ($detalles->isEmpty()) {
-                return response()->json(['error' => 'No se encontraron detalles válidos para este honorario'], 404);
-            }
-
-            // Recalcular el subtotal basado en los detalles actuales
-            $subtotalActual = $detalles->sum('importe');
-            
-            // Actualizar el subtotal en la tabla honorario si es diferente
-            if ($subtotalActual != $honorario->subtotal) {
-                DB::table('honorario')
-                    ->where('id_honorario', $id)
-                    ->update(['subtotal' => $subtotalActual]);
-                $honorario->subtotal = $subtotalActual;
-            }
-
-            // Obtener historial de pagos realizados
-            $pagos = DB::table('pago_honorario')
-                ->where('id_honorario', $id)
-                ->orderBy('fecha_pago', 'asc')
-                ->get();
-
-            // Calcular suma real de pagos desde el historial
-            $totalPagadoReal = $pagos->sum('monto');
-            
-            // Calcular información de pagos
-            $saldoPendiente = $honorario->subtotal - $totalPagadoReal;
-            $porcentajePagado = $honorario->subtotal > 0 ? ($totalPagadoReal / $honorario->subtotal * 100) : 0;
-
-            // Recalcular la distribución de pagos en tiempo real
-            $detallesConEstado = $this->calcularEstadoPagosDetalles($detalles, $pagos);
-
-            $pdf = Pdf::loadView('honorarios.pdf', compact('honorario', 'detallesConEstado', 'pagos', 'totalPagadoReal', 'saldoPendiente', 'porcentajePagado'));
-            
-            $filename = "honorario_{$id}_" . date('Y-m-d') . ".pdf";
-            
-            return $pdf->download($filename);
-        } catch (\Exception $e) {
-            return response()->json(['error' => 'Error al generar el PDF: ' . $e->getMessage()], 500);
+        $honorario = $this->buscar($id);
+        if (! $honorario) {
+            return redirect()->route('honorarios.honorarios.index')->with('error', 'Honorario no encontrado');
         }
+
+        return Pdf::loadView('honorarios.pdf', $this->estadoDeCuenta($honorario))
+            ->download("honorario_{$id}_".now()->format('Y-m-d').'.pdf');
+    }
+
+    private function consulta()
+    {
+        return DB::table('honorario as h')
+            ->join('mascota as m', 'h.id_mascota', '=', 'm.id_mascota')
+            ->join('propietario as p', 'm.id_propietario', '=', 'p.id_propietario')
+            ->leftJoin('hospitalizacion as hosp', 'h.id_hospitalizacion', '=', 'hosp.id_hospitalizacion');
+    }
+
+    private function buscar(string $id): ?object
+    {
+        return $this->consulta()->where('h.id_honorario', $id)->select(
+            'h.*', 'm.nombre as mascota_nombre', 'm.especie', 'm.raza', 'm.años as edad',
+            'p.nombre as propietario_nombre', 'p.telefono as propietario_telefono', 'p.direccion as propietario_direccion',
+            'hosp.fecha_ingreso as hospitalizacion_fecha'
+        )->first();
+    }
+
+    private function detalles(string $id): Collection
+    {
+        return DB::table('detalle_honorario')->where('id_honorario', $id)->orderBy('id_detalle')->get();
+    }
+
+    private function esAjax(Request $request): bool
+    {
+        return $request->ajax() || $request->expectsJson();
+    }
+
+    private function noEncontrado()
+    {
+        return response()->json(['success' => false, 'message' => 'Honorario no encontrado'], 404);
+    }
+
+    private function responder(Request $request, string $mensaje, array $extra = [])
+    {
+        return $this->esAjax($request)
+            ? response()->json(['success' => true, 'message' => $mensaje] + $extra)
+            : redirect()->route('honorarios.honorarios.index')->with('success', $mensaje);
+    }
+
+    /**
+     * Devuelve [datos del honorario, conceptos con su importe].
+     */
+    private function validarHonorario(Request $request): array
+    {
+        $datos = $request->validate([
+            'id_mascota' => 'required|exists:mascota,id_mascota',
+            'id_hospitalizacion' => 'nullable|exists:hospitalizacion,id_hospitalizacion',
+            'fecha_ingreso' => 'required|date|before_or_equal:today',
+            'fecha_corte' => 'nullable|date|after_or_equal:fecha_ingreso|before_or_equal:+2 years',
+            'detalles' => 'required|array|min:1',
+            'detalles.*.concepto' => ['required', 'string', 'max:200', 'regex:/\S/'],
+            'detalles.*.cantidad' => 'required|integer|min:1|max:9999',
+            'detalles.*.precio_unitario' => 'required|numeric|min:0.01|max:999999.99|decimal:0,2',
+        ], $this->mensajesValidacionHonorario());
+
+        if (! empty($datos['id_hospitalizacion']) && ! DB::table('hospitalizacion')
+            ->where('id_hospitalizacion', $datos['id_hospitalizacion'])
+            ->where('id_mascota', $datos['id_mascota'])->exists()) {
+            throw ValidationException::withMessages(['id_hospitalizacion' => 'Esa hospitalización es de otra mascota.']);
+        }
+
+        $detalles = [];
+        foreach ($datos['detalles'] as $i => $detalle) {
+            $importe = round($detalle['cantidad'] * $detalle['precio_unitario'], 2);
+            if ($importe > self::IMPORTE_MAXIMO) {
+                throw ValidationException::withMessages(["detalles.$i.precio_unitario" => 'El importe del concepto es demasiado alto.']);
+            }
+            $detalles[] = [
+                'concepto' => trim($detalle['concepto']),
+                'cantidad' => $detalle['cantidad'],
+                'precio_unitario' => $detalle['precio_unitario'],
+                'importe' => $importe,
+            ];
+        }
+
+        $subtotal = round(array_sum(array_column($detalles, 'importe')), 2);
+        if ($subtotal > self::TOTAL_MAXIMO) {
+            throw ValidationException::withMessages(['detalles' => 'El total del honorario es demasiado alto.']);
+        }
+
+        return [[
+            'id_mascota' => $datos['id_mascota'],
+            'id_hospitalizacion' => $datos['id_hospitalizacion'] ?? null,
+            'fecha_ingreso' => $datos['fecha_ingreso'],
+            'fecha_corte' => $datos['fecha_corte'] ?? null,
+            'subtotal' => $subtotal,
+        ], $detalles];
+    }
+
+    private function guardarDetalles(int $id, array $detalles): void
+    {
+        DB::table('detalle_honorario')->insert(array_map(fn ($d) => ['id_honorario' => $id] + $d, $detalles));
+    }
+
+    /**
+     * Recalcula saldo, estado y lo cubierto de cada concepto a partir de los pagos registrados.
+     */
+    private function actualizarSaldos(string $id, float $subtotal, ?string $tipoPago = null): array
+    {
+        $pagado = round((float) DB::table('pago_honorario')->where('id_honorario', $id)->sum('monto'), 2);
+        $saldo = max(0, round($subtotal - $pagado, 2));
+        $estado = $saldo <= 0 ? 'Pagado' : ($pagado > 0 ? 'Parcial' : 'Pendiente');
+
+        DB::table('honorario')->where('id_honorario', $id)->update([
+            'total_pagado' => $pagado, 'saldo_pendiente' => $saldo, 'estado' => $estado,
+        ]);
+
+        foreach ($this->repartir($this->detalles($id), $pagado) as $detalle) {
+            $cambios = ['monto_pagado' => $detalle->monto_pagado ?: null];
+            if ($tipoPago && $detalle->monto_pagado > (float) $detalle->monto_anterior) {
+                $cambios += ['tipo_pago' => $tipoPago, 'fecha_pago' => now()];
+            }
+            DB::table('detalle_honorario')->where('id_detalle', $detalle->id_detalle)->update($cambios);
+        }
+
+        return ['total_pagado' => $pagado, 'nuevo_saldo' => $saldo, 'nuevo_estado' => $estado];
+    }
+
+    /**
+     * Lo pagado cubre los conceptos en el orden en que se agregaron.
+     */
+    private function repartir(Collection $detalles, float $pagado): Collection
+    {
+        return $detalles->map(function ($d) use (&$pagado) {
+            $d->monto_anterior = (float) $d->monto_pagado;
+            $d->monto_pagado = round(min($pagado, (float) $d->importe), 2);
+            $pagado = round($pagado - $d->monto_pagado, 2);
+            $d->monto_pagado_calculado = $d->monto_pagado;
+            $d->saldo_concepto = round($d->importe - $d->monto_pagado, 2);
+            $d->estado_pago = $d->saldo_concepto <= 0 ? 'Pagado' : ($d->monto_pagado > 0 ? 'Parcial' : 'Pendiente');
+
+            return $d;
+        });
+    }
+
+    /**
+     * Datos comunes de la ficha y del PDF.
+     */
+    private function estadoDeCuenta(object $honorario): array
+    {
+        $pagos = DB::table('pago_honorario')->where('id_honorario', $honorario->id_honorario)->orderBy('fecha_pago')->get();
+        $totalPagadoReal = round((float) $pagos->sum('monto'), 2);
+
+        return [
+            'honorario' => $honorario,
+            'pagos' => $pagos,
+            'totalPagadoReal' => $totalPagadoReal,
+            'saldoPendiente' => max(0, round($honorario->subtotal - $totalPagadoReal, 2)),
+            'porcentajePagado' => $honorario->subtotal > 0 ? min(100, $totalPagadoReal / $honorario->subtotal * 100) : 0,
+            'detallesConEstado' => $this->repartir($this->detalles((string) $honorario->id_honorario), $totalPagadoReal),
+        ];
     }
 
     /**
@@ -714,105 +340,18 @@ class HonorariosController extends Controller
      */
     public function reporte(Request $request)
     {
-        $desde = $request->input('desde');
-        $hasta = $request->input('hasta');
+        [$desde, $hasta] = $this->periodo($request);
 
-        $query = DB::table('honorario');
-        if ($desde) $query->whereDate('fecha_ingreso', '>=', $desde);
-        if ($hasta) $query->whereDate('fecha_ingreso', '<=', $hasta);
+        return view('honorarios.reporte', $this->buildReporteData($desde, $hasta) + compact('desde', 'hasta'));
+    }
 
-        // Totales generales
-        $stats = (object) [
-            'total_honorarios'   => (clone $query)->count(),
-            'total_subtotal'     => (clone $query)->sum('subtotal'),
-            'total_pagado'       => (clone $query)->sum('total_pagado'),
-            'total_pendiente'    => (clone $query)->sum('saldo_pendiente'),
-            'total_pendiente_count' => (clone $query)->where('estado', 'Pendiente')->count(),
-            'total_parcial_count'   => (clone $query)->where('estado', 'Parcial')->count(),
-            'total_pagado_count'    => (clone $query)->where('estado', 'Pagado')->count(),
-        ];
-        $stats->porcentaje_cobranza = $stats->total_subtotal > 0
-            ? round($stats->total_pagado / $stats->total_subtotal * 100, 1)
-            : 0;
+    private function periodo(Request $request): array
+    {
+        $datos = $request->validate(['desde' => 'nullable|date', 'hasta' => 'nullable|date|after_or_equal:desde'], [
+            'hasta.after_or_equal' => 'La fecha final no puede ser anterior a la inicial.',
+        ]);
 
-        // Desglose por estado
-        $porEstado = (clone $query)
-            ->select('estado',
-                DB::raw('COUNT(*) as cantidad'),
-                DB::raw('SUM(subtotal) as total_subtotal'),
-                DB::raw('SUM(total_pagado) as total_pagado'),
-                DB::raw('SUM(saldo_pendiente) as total_pendiente'))
-            ->groupBy('estado')
-            ->get();
-
-        // Propietarios con mayor saldo pendiente
-        $topDeudores = DB::table('honorario as h')
-            ->join('mascota as m', 'h.id_mascota', '=', 'm.id_mascota')
-            ->join('propietario as p', 'm.id_propietario', '=', 'p.id_propietario')
-            ->where('h.saldo_pendiente', '>', 0)
-            ->when($desde, fn($q) => $q->whereDate('h.fecha_ingreso', '>=', $desde))
-            ->when($hasta, fn($q) => $q->whereDate('h.fecha_ingreso', '<=', $hasta))
-            ->select(
-                'p.nombre as propietario',
-                'p.telefono',
-                DB::raw('SUM(h.saldo_pendiente) as total_pendiente'),
-                DB::raw('COUNT(*) as num_honorarios'))
-            ->groupBy('p.id_propietario', 'p.nombre', 'p.telefono')
-            ->orderByDesc('total_pendiente')
-            ->limit(10)
-            ->get();
-
-        // Honorarios pendientes más antiguos (antigüedad de deuda)
-        $masAntiguos = DB::table('honorario as h')
-            ->join('mascota as m', 'h.id_mascota', '=', 'm.id_mascota')
-            ->join('propietario as p', 'm.id_propietario', '=', 'p.id_propietario')
-            ->whereIn('h.estado', ['Pendiente', 'Parcial'])
-            ->when($desde, fn($q) => $q->whereDate('h.fecha_ingreso', '>=', $desde))
-            ->when($hasta, fn($q) => $q->whereDate('h.fecha_ingreso', '<=', $hasta))
-            ->select(
-                'h.id_honorario', 'h.fecha_ingreso', 'h.subtotal',
-                'h.total_pagado', 'h.saldo_pendiente', 'h.estado',
-                'm.nombre as mascota_nombre',
-                'p.nombre as propietario_nombre', 'p.telefono')
-            ->orderBy('h.fecha_ingreso', 'asc')
-            ->limit(10)
-            ->get();
-
-        // Conceptos más facturados
-        $topConceptos = DB::table('detalle_honorario as dh')
-            ->join('honorario as h', 'dh.id_honorario', '=', 'h.id_honorario')
-            ->when($desde, fn($q) => $q->whereDate('h.fecha_ingreso', '>=', $desde))
-            ->when($hasta, fn($q) => $q->whereDate('h.fecha_ingreso', '<=', $hasta))
-            ->select(
-                'dh.concepto',
-                DB::raw('COUNT(*) as veces'),
-                DB::raw('SUM(dh.importe) as total_facturado'),
-                DB::raw('AVG(dh.precio_unitario) as precio_promedio'))
-            ->groupBy('dh.concepto')
-            ->orderByDesc('total_facturado')
-            ->limit(10)
-            ->get();
-
-        // Pagos recientes
-        $pagosRecientes = DB::table('pago_honorario as ph')
-            ->join('honorario as h', 'ph.id_honorario', '=', 'h.id_honorario')
-            ->join('mascota as m', 'h.id_mascota', '=', 'm.id_mascota')
-            ->join('propietario as p', 'm.id_propietario', '=', 'p.id_propietario')
-            ->when($desde, fn($q) => $q->whereDate('ph.fecha_pago', '>=', $desde))
-            ->when($hasta, fn($q) => $q->whereDate('ph.fecha_pago', '<=', $hasta))
-            ->select(
-                'ph.id_pago', 'ph.monto', 'ph.metodo_pago', 'ph.fecha_pago',
-                'h.id_honorario',
-                'm.nombre as mascota_nombre',
-                'p.nombre as propietario_nombre')
-            ->orderByDesc('ph.fecha_pago')
-            ->limit(10)
-            ->get();
-
-        return view('honorarios.reporte', compact(
-            'stats', 'porEstado', 'topDeudores', 'masAntiguos',
-            'topConceptos', 'pagosRecientes', 'desde', 'hasta'
-        ));
+        return [$datos['desde'] ?? null, $datos['hasta'] ?? null];
     }
 
     /**
@@ -820,8 +359,7 @@ class HonorariosController extends Controller
      */
     public function reportePDF(Request $request)
     {
-        $desde = $request->input('desde');
-        $hasta = $request->input('hasta');
+        [$desde, $hasta] = $this->periodo($request);
 
         // Reutiliza exactamente la misma lógica del método reporte()
         $reporteData = $this->buildReporteData($desde, $hasta);
@@ -925,6 +463,7 @@ class HonorariosController extends Controller
             'fecha_ingreso.before_or_equal' => 'La fecha de ingreso no puede ser futura.',
             'fecha_corte.date' => 'La fecha de corte no es válida.',
             'fecha_corte.after_or_equal' => 'La fecha de corte no puede ser anterior a la fecha de ingreso.',
+            'fecha_corte.before_or_equal' => 'La fecha de corte está demasiado lejos: revisa el año.',
             'detalles.required' => 'Debe agregar al menos un concepto.',
             'detalles.min' => 'Debe agregar al menos un concepto.',
             'detalles.*.concepto.required' => 'El concepto es obligatorio.',
@@ -950,7 +489,7 @@ class HonorariosController extends Controller
         return DB::table('hospitalizacion as h')
             ->join('mascota as m', 'h.id_mascota', '=', 'm.id_mascota')
             ->join('propietario as p', 'm.id_propietario', '=', 'p.id_propietario')
-            ->where('h.estado', 'Internado')
+            ->whereIn('h.estado', ['Internado', 'Tratamiento'])
             ->select(
                 'h.id_hospitalizacion',
                 'h.id_mascota',
@@ -962,95 +501,30 @@ class HonorariosController extends Controller
     }
 
     /**
-     * Obtener conceptos de la tabla receta para autocompletar
+     * Conceptos para autocompletar: los ya cobrados, con su último precio, y los habituales
      */
     public function getConceptosReceta()
     {
-        try {
-            // Primero intentamos obtener de recetas existentes
-            $conceptos = collect();
-            
-            try {
-                $conceptosReceta = DB::table('receta as r')
-                    ->join('detalle_receta as dr', 'r.id_receta', '=', 'dr.id_receta')
-                    ->select('dr.medicamento as concepto', DB::raw('COALESCE(dr.precio_unitario, 0) as precio'))
-                    ->distinct()
-                    ->orderBy('dr.medicamento')
-                    ->get();
-                    
-                $conceptos = $conceptos->merge($conceptosReceta);
-            } catch (\Exception $e) {
-                // Si no hay tabla receta o detalle_receta, usar conceptos predeterminados
-            }
-            
-            // Agregar conceptos comunes predeterminados
-            $conceptosPredeterminados = collect([
-                ['concepto' => 'Consulta General', 'precio' => 150.00],
-                ['concepto' => 'Vacunación', 'precio' => 120.00],
-                ['concepto' => 'Desparasitación', 'precio' => 80.00],
-                ['concepto' => 'Cirugía Menor', 'precio' => 500.00],
-                ['concepto' => 'Radiografía', 'precio' => 200.00],
-                ['concepto' => 'Análisis de Sangre', 'precio' => 180.00],
-                ['concepto' => 'Hospitalización (día)', 'precio' => 300.00],
-                ['concepto' => 'Limpieza Dental', 'precio' => 250.00],
-                ['concepto' => 'Esterilización', 'precio' => 800.00],
-                ['concepto' => 'Medicamentos', 'precio' => 100.00],
-            ]);
-            
-            // Combinar conceptos de recetas con predeterminados
-            $todosConceptos = $conceptos->merge($conceptosPredeterminados)->unique('concepto');
+        $usados = DB::table('detalle_honorario')->orderByDesc('id_detalle')->limit(500)
+            ->get(['concepto', 'precio_unitario as precio'])
+            ->map(fn ($d) => ['concepto' => $d->concepto, 'precio' => (float) $d->precio]);
 
-            return response()->json([
-                'success' => true,
-                'conceptos' => $todosConceptos->values()
-            ]);
-        } catch (\Exception $e) {
-            return response()->json([
-                'success' => false,
-                'message' => 'Error al obtener conceptos: ' . $e->getMessage()
-            ], 500);
-        }
-    }
+        $habituales = [
+            ['concepto' => 'Consulta General', 'precio' => 150.00],
+            ['concepto' => 'Vacunación', 'precio' => 120.00],
+            ['concepto' => 'Desparasitación', 'precio' => 80.00],
+            ['concepto' => 'Cirugía Menor', 'precio' => 500.00],
+            ['concepto' => 'Radiografía', 'precio' => 200.00],
+            ['concepto' => 'Análisis de Sangre', 'precio' => 180.00],
+            ['concepto' => 'Hospitalización (día)', 'precio' => 300.00],
+            ['concepto' => 'Limpieza Dental', 'precio' => 250.00],
+            ['concepto' => 'Esterilización', 'precio' => 800.00],
+            ['concepto' => 'Medicamentos', 'precio' => 100.00],
+        ];
 
-    /**
-     * Calcular el estado de pago de cada detalle basado en los datos reales de la tabla
-     * Usa los valores monto_pagado, fecha_pago, tipo_pago guardados en detalle_honorario
-     */
-    private function calcularEstadoPagosDetalles($detalles, $pagos)
-    {
-        // Asegurar que tenemos colecciones
-        $detalles = collect($detalles);
-
-        // Procesar cada detalle usando los datos reales de la base de datos
-        $detallesConEstado = $detalles->map(function($detalle) {
-            $montoConcepto = (float) $detalle->importe;
-            
-            // Usar los valores reales de la tabla detalle_honorario
-            $montoPagadoReal = (float) ($detalle->monto_pagado ?? 0);
-            
-            // Mantener los valores originales de la tabla
-            $detalle->monto_pagado_calculado = $montoPagadoReal;
-            
-            // Asegurar que TODAS las propiedades necesarias estén definidas
-            $detalle->fecha_pago = $detalle->fecha_pago ?? null;
-            $detalle->tipo_pago = $detalle->tipo_pago ?? null;
-            $detalle->monto_pagado = $detalle->monto_pagado ?? 0;
-
-            // Calcular estado de pago basado en el monto real pagado
-            if ($montoPagadoReal >= $montoConcepto) {
-                $detalle->estado_pago = 'Pagado';
-            } elseif ($montoPagadoReal > 0) {
-                $detalle->estado_pago = 'Parcial';
-            } else {
-                $detalle->estado_pago = 'Pendiente';
-            }
-
-            // Calcular saldo restante
-            $detalle->saldo_concepto = $montoConcepto - $montoPagadoReal;
-            
-            return $detalle;
-        });
-
-        return $detallesConEstado;
+        return response()->json([
+            'success' => true,
+            'conceptos' => $usados->concat($habituales)->unique(fn ($c) => mb_strtolower($c['concepto']))->values(),
+        ]);
     }
 }

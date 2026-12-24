@@ -75,10 +75,11 @@ class PropietarioController extends Controller
             ], 422);
             
         } catch (\Exception $e) {
+            report($e);
+
             return response()->json([
                 'success' => false,
-                'message' => 'Error al guardar el propietario: ' . $e->getMessage(),
-                'error' => $e->getMessage()
+                'message' => 'Error al guardar el propietario',
             ], 500);
         }
     }
@@ -88,13 +89,7 @@ class PropietarioController extends Controller
      */
     public function show(string $id)
     {
-    $propietario = Propietario::with([
-        'mascotas'
-    ])->findOrFail($id);
-
-    foreach ($propietario->mascotas as $mascota) {
-        $mascota->total_citas = $mascota->citas()->count();
-    }
+        $propietario = Propietario::with(['mascotas' => fn ($q) => $q->withCount('citas as total_citas')])->findOrFail($id);
 
     return response()->json($propietario);
     }
@@ -106,6 +101,11 @@ public function update(Request $request, string $id)
 {
     try {
 
+        $propietario = Propietario::find($id);
+        if (! $propietario) {
+            return response()->json(['success' => false, 'message' => 'El propietario no existe'], 404);
+        }
+
         $validated = Validator::make(
             $this->datosParaValidacionPropietario($request),
             $this->reglasPropietarioUpdate($id),
@@ -113,8 +113,6 @@ public function update(Request $request, string $id)
         )->validate();
 
         $validated['estado'] = $request->boolean('estado');
-
-        $propietario = Propietario::findOrFail($id);
 
         $propietario->update($validated);
 
@@ -133,11 +131,11 @@ public function update(Request $request, string $id)
         ], 422);
 
     } catch (\Exception $e) {
+        report($e);
 
         return response()->json([
             'success' => false,
             'message' => 'Error al actualizar el propietario',
-            'error' => $e->getMessage()
         ], 500);
     }
 }
@@ -169,10 +167,11 @@ public function update(Request $request, string $id)
                 'message' => 'El propietario no existe'
             ], 404);
         } catch (\Exception $e) {
+            report($e);
+
             return response()->json([
                 'success' => false,
                 'message' => 'Error al eliminar el propietario',
-                'error' => $e->getMessage()
             ], 500);
         }
     }
@@ -309,7 +308,7 @@ public function update(Request $request, string $id)
             'nombre' => ['required', 'string', 'min:2', 'max:30', 'regex:' . self::NOMBRE_PROPIETARIO_REGEX, 'unique:propietario,nombre'],
             'telefono' => ['required', 'regex:/^[0-9]{10}$/', 'unique:propietario,telefono'],
             'direccion' => ['required', 'string', 'min:10', 'max:255', 'unique:propietario,direccion'],
-            'correo_electronico' => ['required', 'email', 'max:255', 'unique:propietario,correo_electronico'],
+            'correo_electronico' => ['required', 'email', 'max:100', 'unique:propietario,correo_electronico'],
         ];
     }
 
@@ -319,7 +318,7 @@ public function update(Request $request, string $id)
             'nombre' => ['required', 'string', 'min:2', 'max:30', 'regex:' . self::NOMBRE_PROPIETARIO_REGEX, Rule::unique('propietario', 'nombre')->ignore($id, 'id_propietario')],
             'telefono' => ['required', 'regex:/^[0-9]{10}$/', Rule::unique('propietario', 'telefono')->ignore($id, 'id_propietario')],
             'direccion' => ['required', 'string', 'min:10', 'max:255', Rule::unique('propietario', 'direccion')->ignore($id, 'id_propietario')],
-            'correo_electronico' => ['required', 'email', 'max:255', Rule::unique('propietario', 'correo_electronico')->ignore($id, 'id_propietario')],
+            'correo_electronico' => ['required', 'email', 'max:100', Rule::unique('propietario', 'correo_electronico')->ignore($id, 'id_propietario')],
             'estado' => ['required', 'boolean'],
         ];
     }
@@ -341,7 +340,7 @@ public function update(Request $request, string $id)
             'direccion.unique' => 'Ya existe un propietario con esa dirección.',
             'correo_electronico.required' => 'El correo electrónico es obligatorio.',
             'correo_electronico.email' => 'Ingrese un correo electrónico válido.',
-            'correo_electronico.max' => 'El correo electrónico no puede exceder 255 caracteres.',
+            'correo_electronico.max' => 'El correo electrónico no puede exceder 100 caracteres.',
             'correo_electronico.unique' => 'Ya existe un propietario con ese correo electrónico.',
             'estado.required' => 'Debe seleccionar un estado para el propietario.',
             'estado.boolean' => 'El estado del propietario no es válido.',

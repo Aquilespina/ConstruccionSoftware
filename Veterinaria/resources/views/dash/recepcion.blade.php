@@ -10,6 +10,7 @@
   {{-- Va al final: la estructura es la misma aunque cada pantalla traiga sus estilos --}}
   <link rel="stylesheet" href="{{ asset('css/shell.css') }}?v={{ filemtime(public_path('css/shell.css')) }}">
   <meta name="csrf-token" content="{{ csrf_token() }}">
+  <script src="{{ asset('js/avisos.js') }}?v={{ filemtime(public_path('js/avisos.js')) }}"></script>
   <style>
     /* ── Buscador global ───────────────────────────────────────────── */
     .search-container { position: relative; }

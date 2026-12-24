@@ -38,38 +38,7 @@ document.addEventListener('DOMContentLoaded', function() {
     window.guardarHonorario = function() {
         limpiarErrores();
 
-        // Validación nativa del formulario (required, min, max, step)
-        // Necesaria porque el envío es por fetch y no dispara la validación HTML5 automática
-        if (!formHonorario.checkValidity()) {
-            formHonorario.reportValidity();
-            mostrarMensaje('warning', 'Revise los campos marcados: hay datos faltantes o inválidos');
-            return;
-        }
-
-        // Validación adicional de los detalles
-        const detalles = document.querySelectorAll('.detalle-item');
-        if (detalles.length === 0) {
-            mostrarMensaje('warning', 'Debe agregar al menos un concepto');
-            return;
-        }
-        for (const detalle of detalles) {
-            const concepto = detalle.querySelector('.concepto-input').value.trim();
-            const cantidad = parseInt(detalle.querySelector('.cantidad-input').value, 10);
-            const precio = parseFloat(detalle.querySelector('.precio-input').value);
-
-            if (!concepto) {
-                mostrarMensaje('warning', 'El concepto no puede estar vacío');
-                return;
-            }
-            if (!Number.isInteger(cantidad) || cantidad < 1 || cantidad > 9999) {
-                mostrarMensaje('warning', 'La cantidad debe ser un entero entre 1 y 9999');
-                return;
-            }
-            if (isNaN(precio) || precio < 0.01 || precio > 999999.99) {
-                mostrarMensaje('warning', 'El precio unitario debe estar entre 0.01 y 999999.99');
-                return;
-            }
-        }
+        if (!window.erroresFormulario.validar(formHonorario)) return;
 
         const formData = new FormData(formHonorario);
 
@@ -97,30 +66,15 @@ document.addEventListener('DOMContentLoaded', function() {
             method: method,
             body: formData,
             headers: {
+                Accept: 'application/json',
                 'X-Requested-With': 'XMLHttpRequest',
                 'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').getAttribute('content')
             }
         })
-        .then(response => response.json())
-        .then(data => {
-            if (data.success) {
-                mostrarMensaje('success', data.message);
-                cerrarModalHonorario();
-                setTimeout(() => {
-                    window.location.reload();
-                }, 1500);
-            } else {
-                mostrarMensaje('error', data.message);
-                if (data.errors) {
-                    mostrarErroresValidacion(data.errors);
-                }
-            }
-        })
+        .then(window.leerRespuesta)
+        .then(data => window.recargarConAviso(data.message))
         .catch(error => {
-            console.error('Error:', error);
-            mostrarMensaje('error', 'Error al procesar la solicitud');
-        })
-        .finally(() => {
+            window.mostrarErrorGuardar(formHonorario, error);
             btnGuardar.textContent = textoOriginal;
             btnGuardar.disabled = false;
         });
@@ -227,8 +181,8 @@ document.addEventListener('DOMContentLoaded', function() {
 
             if (sugerencias.length > 0) {
                 const suggestionsHtml = sugerencias.slice(0, 5).map(concepto => 
-                    `<div class="suggestion-item" data-concepto="${concepto.concepto}" data-precio="${concepto.precio}">
-                        ${concepto.concepto} - $${parseFloat(concepto.precio).toFixed(2)}
+                    `<div class="suggestion-item" data-concepto="${escaparHtml(concepto.concepto)}" data-precio="${concepto.precio}">
+                        ${escaparHtml(concepto.concepto)} - $${parseFloat(concepto.precio).toFixed(2)}
                     </div>`
                 ).join('');
 
@@ -283,11 +237,12 @@ document.addEventListener('DOMContentLoaded', function() {
     function cargarConceptosReceta() {
         fetch('/recepcion/honorarios/conceptos/receta', {
             headers: {
+                Accept: 'application/json',
                 'X-Requested-With': 'XMLHttpRequest',
                 'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').getAttribute('content')
             }
         })
-        .then(response => response.json())
+        .then(window.leerRespuesta)
         .then(data => {
             if (data.success) {
                 conceptosCache = data.conceptos;
@@ -358,53 +313,23 @@ document.addEventListener('DOMContentLoaded', function() {
     }
 
     function mostrarMensaje(tipo, mensaje) {
-        const mensajeDiv = document.createElement('div');
-        mensajeDiv.className = `alert alert-${tipo === 'success' ? 'success' : (tipo === 'warning' ? 'warning' : 'danger')}`;
-        mensajeDiv.innerHTML = `
-            <span>${mensaje}</span>
-            <button type="button" class="close" onclick="this.parentElement.remove()">×</button>
-        `;
-
-        const contenido = document.querySelector('.module-header');
-        if (contenido) {
-            contenido.insertAdjacentElement('afterend', mensajeDiv);
-        }
-
-        setTimeout(() => {
-            if (mensajeDiv.parentNode) {
-                mensajeDiv.remove();
-            }
-        }, 5000);
-    }
-
-    function mostrarErroresValidacion(errores) {
-        Object.keys(errores).forEach(campo => {
-            const input = document.querySelector(`[name="${campo}"]`);
-            if (input) {
-                const errorDiv = document.createElement('div');
-                errorDiv.className = 'error-message';
-                errorDiv.textContent = errores[campo][0];
-                
-                input.parentNode.insertBefore(errorDiv, input.nextSibling);
-                input.classList.add('error');
-            }
-        });
+        window.avisar(mensaje, tipo);
     }
 
     function limpiarErrores() {
-        document.querySelectorAll('.error-message').forEach(el => el.remove());
-        document.querySelectorAll('.error').forEach(el => el.classList.remove('error'));
+        [formHonorario, document.getElementById('form-pago')].filter(Boolean).forEach((f) => window.erroresFormulario.limpiar(f));
     }
 
     // Función global para editar honorario
     window.editarHonorario = function(id) {
         fetch(`/recepcion/honorarios/${id}/edit`, {
             headers: {
+                Accept: 'application/json',
                 'X-Requested-With': 'XMLHttpRequest',
                 'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').getAttribute('content')
             }
         })
-        .then(response => response.json())
+        .then(window.leerRespuesta)
         .then(data => {
             if (data.success) {
                 // Llenar el formulario con los datos existentes
@@ -425,7 +350,7 @@ document.addEventListener('DOMContentLoaded', function() {
         })
         .catch(error => {
             console.error('Error:', error);
-            mostrarMensaje('error', 'Error al cargar el honorario para edición');
+            mostrarMensaje('error', error.message);
         });
     };
 
@@ -433,7 +358,13 @@ document.addEventListener('DOMContentLoaded', function() {
     function cargarDatosParaEdicion(honorario, detalles) {
         // Llenar campos básicos
         document.getElementById('honorario-mascota').value = honorario.id_mascota;
-        document.getElementById('honorario-hospitalizacion').value = honorario.id_hospitalizacion || '';
+        // Si la hospitalización ya terminó no está en la lista: se añade para no perder el vínculo
+        const hospitalizacion = document.getElementById('honorario-hospitalizacion');
+        const idHosp = String(honorario.id_hospitalizacion || '');
+        if (idHosp && ![...hospitalizacion.options].some((o) => o.value === idHosp)) {
+            hospitalizacion.add(new Option(`Hospitalización #${idHosp} (finalizada)`, idHosp));
+        }
+        hospitalizacion.value = idHosp;
         document.getElementById('honorario-fecha-ingreso').value = honorario.fecha_ingreso;
         document.getElementById('honorario-fecha-corte').value = honorario.fecha_corte || '';
 
@@ -450,7 +381,7 @@ document.addEventListener('DOMContentLoaded', function() {
                             <label>Concepto *</label>
                             <input type="text" name="detalles[${index}][concepto]" 
                                    class="form-control concepto-input" 
-                                   value="${detalle.concepto}" 
+                                   value="${escaparHtml(detalle.concepto)}" 
                                    placeholder="Descripción del servicio" required>
                             <div class="concepto-suggestions"></div>
                         </div>
@@ -508,11 +439,12 @@ document.addEventListener('DOMContentLoaded', function() {
         // Cargar información del honorario
         fetch(`/recepcion/honorarios/${idHonorario}/info-pago`, {
             headers: {
+                Accept: 'application/json',
                 'X-Requested-With': 'XMLHttpRequest',
                 'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').getAttribute('content')
             }
         })
-        .then(response => response.json())
+        .then(window.leerRespuesta)
         .then(data => {
             if (data.success) {
                 mostrarInfoHonorarioPago(data.honorario, data.detalles);
@@ -524,7 +456,7 @@ document.addEventListener('DOMContentLoaded', function() {
         })
         .catch(error => {
             console.error('Error:', error);
-            mostrarMensaje('error', 'Error al cargar información del honorario');
+            mostrarMensaje('error', error.message);
         });
     };
 
@@ -555,7 +487,7 @@ document.addEventListener('DOMContentLoaded', function() {
                                               detalle.estado_calculado === 'Parcial' ? '#f59e0b' : '#ef4444';
                             return `
                                 <div style="display: flex; justify-content: space-between; align-items: center; padding: 4px 0; border-bottom: 1px solid #f3f4f6;">
-                                    <span style="font-size: 12px;">${detalle.concepto}</span>
+                                    <span style="font-size: 12px;">${escaparHtml(detalle.concepto)}</span>
                                     <div style="text-align: right;">
                                         <span style="font-size: 11px; color: ${estadoColor}; font-weight: bold;">
                                             ${detalle.estado_calculado} (${porcentajeConcepto.toFixed(0)}%)
@@ -576,8 +508,8 @@ document.addEventListener('DOMContentLoaded', function() {
             <h4>Honorario #${honorario.id_honorario}</h4>
             <div class="info-grid" style="display: grid; grid-template-columns: 1fr 1fr; gap: 15px; margin-top: 10px;">
                 <div>
-                    <strong>Mascota:</strong> ${honorario.mascota_nombre}<br>
-                    <strong>Propietario:</strong> ${honorario.propietario_nombre}<br>
+                    <strong>Mascota:</strong> ${escaparHtml(honorario.mascota_nombre)}<br>
+                    <strong>Propietario:</strong> ${escaparHtml(honorario.propietario_nombre)}<br>
                     <strong>Estado:</strong> <span class="status-badge status-${honorario.estado.toLowerCase()}">${honorario.estado}</span>
                 </div>
                 <div>
@@ -603,25 +535,7 @@ document.addEventListener('DOMContentLoaded', function() {
     window.procesarPago = function() {
         limpiarErrores();
 
-        // Validación nativa (el envío por fetch no dispara la validación HTML5)
-        if (!formPago.checkValidity()) {
-            formPago.reportValidity();
-            mostrarMensaje('warning', 'Revise los campos del pago: hay datos faltantes o inválidos');
-            return;
-        }
-
-        const inputMonto = document.getElementById('pago-monto');
-        const monto = parseFloat(inputMonto.value);
-        const saldoMax = parseFloat(inputMonto.max);
-
-        if (isNaN(monto) || monto < 0.01) {
-            mostrarMensaje('warning', 'El monto debe ser mayor a 0');
-            return;
-        }
-        if (!isNaN(saldoMax) && monto > saldoMax) {
-            mostrarMensaje('warning', `El monto no puede ser mayor al saldo pendiente ($${saldoMax.toFixed(2)})`);
-            return;
-        }
+        if (!window.erroresFormulario.validar(formPago)) return;
 
         const idHonorario = document.getElementById('pago-id-honorario').value;
         const formData = new FormData(formPago);
@@ -635,69 +549,15 @@ document.addEventListener('DOMContentLoaded', function() {
             method: 'POST',
             body: formData,
             headers: {
+                Accept: 'application/json',
                 'X-Requested-With': 'XMLHttpRequest',
                 'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').getAttribute('content')
             }
         })
-        .then(response => response.json())
-        .then(data => {
-            console.log('Respuesta del servidor:', data); // Debug
-            if (data.success) {
-                // Crear mensaje más detallado sobre el pago
-                let mensajeDetallado = data.message;
-                if (data.data && data.data.conceptos_actualizados && data.data.conceptos_actualizados.length > 0) {
-                    const conceptosPagados = data.data.conceptos_actualizados.filter(c => c.estado === 'Pagado').length;
-                    const conceptosParciales = data.data.conceptos_actualizados.filter(c => c.estado === 'Parcial').length;
-                    
-                    if (conceptosPagados > 0 || conceptosParciales > 0) {
-                        mensajeDetallado += ` - ${conceptosPagados} concepto(s) pagado(s) completamente`;
-                        if (conceptosParciales > 0) {
-                            mensajeDetallado += `, ${conceptosParciales} parcialmente`;
-                        }
-                    }
-                }
-                
-                mostrarMensaje('success', mensajeDetallado);
-                
-                // Actualizar la fila del honorario en la tabla si existe
-                const filaHonorario = document.querySelector(`tr[data-id="${idHonorario}"]`);
-                if (filaHonorario && data.data) {
-                    // Actualizar columnas específicas
-                    const columnaEstado = filaHonorario.querySelector('.estado-badge');
-                    const columnaTotalPagado = filaHonorario.querySelector('.total-pagado');
-                    const columnaSaldoPendiente = filaHonorario.querySelector('.saldo-pendiente');
-                    
-                    if (columnaEstado) {
-                        columnaEstado.textContent = data.data.nuevo_estado;
-                        columnaEstado.className = `status-badge estado-badge status-${data.data.nuevo_estado.toLowerCase()}`;
-                    }
-                    if (columnaTotalPagado) {
-                        columnaTotalPagado.textContent = `$${parseFloat(data.data.total_pagado).toFixed(2)}`;
-                    }
-                    if (columnaSaldoPendiente) {
-                        columnaSaldoPendiente.textContent = `$${parseFloat(data.data.nuevo_saldo).toFixed(2)}`;
-                    }
-                }
-                
-                cerrarModalPago();
-                
-                // Recargar después de 2.5 segundos para mostrar cambios
-                setTimeout(() => {
-                    window.location.reload();
-                }, 2500);
-            } else {
-                mostrarMensaje('error', data.message || 'Error al procesar el pago');
-                if (data.errors) {
-                    mostrarErroresValidacion(data.errors);
-                }
-                console.error('Errores de validación:', data.errors); // Debug
-            }
-        })
+        .then(window.leerRespuesta)
+        .then(data => window.recargarConAviso(data.message))
         .catch(error => {
-            console.error('Error:', error);
-            mostrarMensaje('error', 'Error al procesar el pago');
-        })
-        .finally(() => {
+            window.mostrarErrorGuardar(formPago, error);
             btnProcesar.textContent = textoOriginal;
             btnProcesar.disabled = false;
         });

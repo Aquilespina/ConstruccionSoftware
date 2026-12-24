@@ -40,9 +40,9 @@ class Clinica
     }
 
     /**
-     * Devuelve por qué no se puede agendar en ese momento, o null si se puede.
+     * Devuelve [campo del formulario, motivo] si no se puede agendar en ese momento, o null si se puede.
      */
-    public static function motivoFueraDeHorario(string $fecha, string $hora): ?string
+    public static function fueraDeHorario(string $fecha, string $hora): ?array
     {
         $datos = self::datos();
         $hora = substr($hora, 0, 5);
@@ -50,12 +50,12 @@ class Clinica
         if ($datos['dias_trabajo']) {
             $dia = Carbon::parse($fecha)->dayOfWeekIso;
             if (! in_array((string) $dia, explode(',', $datos['dias_trabajo']), true)) {
-                return 'La clínica no atiende ese día ('.mb_strtolower(self::DIAS[$dia]).'). Para emergencias usa el tipo «Urgencia».';
+                return ['fecha', 'La clínica no atiende ese día ('.mb_strtolower(self::DIAS[$dia]).'). Para emergencias usa el tipo «Urgencia».'];
             }
         }
 
         if ($datos['hora_apertura'] && $datos['hora_cierre'] && ($hora < $datos['hora_apertura'] || $hora >= $datos['hora_cierre'])) {
-            return "El horario de atención es de {$datos['hora_apertura']} a {$datos['hora_cierre']}. Para emergencias usa el tipo «Urgencia».";
+            return ['horario', "El horario de atención es de {$datos['hora_apertura']} a {$datos['hora_cierre']}. Para emergencias usa el tipo «Urgencia»."];
         }
 
         return null;

@@ -8,13 +8,16 @@ document.addEventListener('DOMContentLoaded', () => {
 
     // Ejecuta una acción con el botón bloqueado y muestra el resultado
     async function ejecutar(modulo, boton, accion) {
+        const form = boton?.form;
+        if (form) window.erroresFormulario.limpiar(form);
         if (boton) boton.disabled = true;
         try {
             const json = await accion();
             if (json?.message) avisar(modulo, json.message, 'success');
             return true;
         } catch (error) {
-            avisar(modulo, error.message, 'error');
+            if (form) window.mostrarErrorGuardar(form, error);
+            else avisar(modulo, error.message, 'error');
             return false;
         } finally {
             if (boton) boton.disabled = false;
@@ -111,7 +114,7 @@ document.addEventListener('DOMContentLoaded', () => {
         const url = `/admin/mascotas/${boton.dataset.id}`;
 
         if (boton.dataset.accion === 'eliminar') {
-            if (!confirm('¿Eliminar esta mascota? No se puede deshacer.')) return;
+            if (!await window.confirmar('¿Eliminar esta mascota? No se puede deshacer.', { accion: 'Eliminar', peligro: true })) return;
             if (await ejecutar('mascotas', boton, () => pedir(url, null, 'DELETE'))) {
                 $('mascotaForm').hidden = true;
                 $('mascotaDetalle').hidden = true;
@@ -171,7 +174,7 @@ document.addEventListener('DOMContentLoaded', () => {
     });
     $('finanzasTabla').addEventListener('click', async (ev) => {
         const boton = ev.target.closest('[data-eliminar]');
-        if (!boton || !confirm('¿Eliminar este movimiento? No se puede deshacer.')) return;
+        if (!boton || !await window.confirmar('¿Eliminar este movimiento? No se puede deshacer.', { accion: 'Eliminar', peligro: true })) return;
         if (await ejecutar('finanzas', boton, () => pedir(`/admin/finanzas/${boton.dataset.eliminar}`, null, 'DELETE'))) cargarFinanzas();
     });
 

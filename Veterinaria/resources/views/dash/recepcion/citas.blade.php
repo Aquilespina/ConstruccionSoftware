@@ -241,7 +241,7 @@
                                                                         <option value="">Seleccionar mascota</option>
                                                                         @isset($mascotas)
                                                                             @foreach($mascotas as $m)
-                                                                                <option value="{{ $m->id_mascota }}">{{ $m->nombre }}</option>
+                                                                                <option value="{{ $m->id_mascota }}">{{ $m->nombre }} — {{ $m->propietario?->nombre ?? 'Sin propietario' }}{{ $m->estado === 'inactivo' ? ' (inactiva)' : '' }}</option>
                                                                             @endforeach
                                                                         @endisset
                                                                 </select>
@@ -281,8 +281,10 @@
                             </div>
                             <div class="form-group">
                                 <label for="cita-horario">Hora *</label>
-                                <input type="time" id="cita-horario" name="horario" class="form-control">
-                                <small class="field-error" id="error-cita-horario"></small>
+                                <input type="time" id="cita-horario" name="horario" class="form-control" required>
+                                <small class="field-hint" id="cita-horario-ayuda"></small>
+                                <small class="field-error" id="error-cita-horario" role="alert"></small>
+                                <button type="button" class="enlace-campo" id="cita-usar-urgencia" hidden>Es una emergencia: cambiar a «Urgencia»</button>
                             </div>
                         </div>
                     </div>
@@ -344,7 +346,7 @@
                 <button type="button" id="btn-eliminar-cita" class="btn-danger-outline" style="display: none;" onclick="eliminarCita()">Eliminar</button>
                 <div class="modal-footer-actions">
                     <button type="button" class="btn-secondary" onclick="cerrarModalCita()">Cancelar</button>
-                    <button type="button" class="btn-primary" onclick="guardarCita()">Guardar Cita</button>
+                    <button type="button" class="btn-primary" id="btn-guardar-cita" onclick="guardarCita()">Guardar Cita</button>
                 </div>
             </div>
         </div>
@@ -450,6 +452,7 @@ window.CITAS_CONFIG = {
     storeUrl: @json(route('citas.store')),
     calendarioUrl: @json(route('citas.calendario')),
     hoy: @json(now()->format('Y-m-d')),
+    horario: @json($horarioClinica),
     citasCalendario: @json($citasCalendario ?? [])
 };
 </script>

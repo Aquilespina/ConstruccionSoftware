@@ -64,3 +64,24 @@ body.rol-admin { --primary: #2a5298; --primary-light: #4a74bd; --primary-dark: #
 .rol-admin .sidebar .nav-item.active { background: rgb(255 255 255 / 0.2); box-shadow: inset 4px 0 0 #4caf50; }
 .rol-admin .sidebar :is(.nav-item, .logout-btn):focus-visible { outline-color: #fff; outline-offset: -2px; }
 .rol-admin .sidebar.collapsed .nav-group { background: rgb(255 255 255 / 0.25); }
+
+/* Avisos, confirmaciones y errores de formulario (js/avisos.js) */
+#zona-avisos { position: fixed; top: 1rem; right: 1rem; z-index: 100000; display: grid; gap: .5rem; width: min(380px, calc(100vw - 2rem)); }
+.aviso { display: flex; align-items: flex-start; gap: .75rem; padding: .875rem 1rem; border-radius: 10px; border-left: 4px solid; background: #fff; box-shadow: 0 8px 28px rgb(0 0 0 / .18); font-size: .875rem; line-height: 1.45; }
+.aviso p { flex: 1; margin: 0; white-space: pre-line; overflow-wrap: anywhere; }
+.aviso button { border: 0; background: none; font-size: 1.25rem; line-height: 1; cursor: pointer; color: inherit; opacity: .7; }
+.aviso-success { border-color: #16a34a; color: #14532d; }
+.aviso-error { border-color: #dc2626; color: #7f1d1d; }
+.aviso-warning { border-color: #d97706; color: #78350f; }
+.dialogo-confirmar { margin: auto; width: min(420px, calc(100vw - 2rem)); padding: 1.5rem; border: 0; border-radius: 12px; box-shadow: 0 20px 50px rgb(0 0 0 / .3); }
+.dialogo-confirmar::backdrop { background: rgb(15 23 42 / .5); }
+.dialogo-confirmar p { margin: 0 0 1.25rem; line-height: 1.5; }
+.dialogo-confirmar div { display: flex; justify-content: flex-end; gap: .75rem; }
+.resumen-errores { margin-bottom: 1rem; padding: .75rem 1rem; border: 1px solid #fecaca; border-radius: 8px; background: #fef2f2; color: #991b1b; font-size: .875rem; }
+.field-error { display: none; margin-top: .25rem; font-size: .8rem; color: #dc2626; }
+.field-hint { display: block; margin-top: .25rem; font-size: .75rem; color: #6b7280; }
+.is-invalid, .form-control.is-invalid { border-color: #dc2626 !important; }
+.enlace-campo { border: 0; padding: 0; background: none; color: var(--primary); font: inherit; font-size: .8rem; text-decoration: underline; cursor: pointer; }
+
+/* Los campos apilados no quedan pegados entre sí */
+.modal .form-row { row-gap: 1rem; }

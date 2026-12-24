@@ -620,29 +620,29 @@
     window.abrirModalPagoShow = function(idHonorario) {
         const modal = document.getElementById('modal-pago-show');
         document.getElementById('form-pago-show').reset();
+        window.erroresFormulario.limpiar(document.getElementById('form-pago-show'));
         document.getElementById('show-pago-id').value = idHonorario;
         document.getElementById('info-pago-show').innerHTML = '<p style="color:#64748b;font-size:13px;">Cargando información...</p>';
 
         fetch(`/recepcion/honorarios/${idHonorario}/info-pago`, {
-            headers: { 'X-Requested-With': 'XMLHttpRequest', 'X-CSRF-TOKEN': csrfToken }
+            headers: { Accept: 'application/json', 'X-Requested-With': 'XMLHttpRequest', 'X-CSRF-TOKEN': csrfToken }
         })
-        .then(r => r.json())
+        .then(window.leerRespuesta)
         .then(data => {
-            if (!data.success) { alert(data.message || 'Error al cargar el honorario'); return; }
             const h = data.honorario;
             const inputMonto = document.getElementById('show-pago-monto');
             inputMonto.max = h.saldo_pendiente;
             inputMonto.placeholder = `Máx: $${parseFloat(h.saldo_pendiente).toFixed(2)}`;
             document.getElementById('info-pago-show').innerHTML = `
                 <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;font-size:13px;">
-                    <div><strong>Mascota:</strong> ${h.mascota_nombre}<br>
-                         <strong>Propietario:</strong> ${h.propietario_nombre}</div>
+                    <div><strong>Mascota:</strong> ${escaparHtml(h.mascota_nombre)}<br>
+                         <strong>Propietario:</strong> ${escaparHtml(h.propietario_nombre)}</div>
                     <div><strong>Subtotal:</strong> $${parseFloat(h.subtotal).toFixed(2)}<br>
                          <strong style="color:#dc2626;">Saldo pendiente:</strong>
                          $${parseFloat(h.saldo_pendiente).toFixed(2)}</div>
                 </div>`;
         })
-        .catch(() => alert('Error al cargar información del honorario'));
+        .catch((error) => { cerrarModalPagoShow(); window.avisar(error.message, 'error'); });
 
         modal.style.display = 'flex';
         document.body.style.overflow = 'hidden';
@@ -655,14 +655,7 @@
 
     document.getElementById('btn-procesar-pago-show').addEventListener('click', function() {
         const form = document.getElementById('form-pago-show');
-        if (!form.checkValidity()) { form.reportValidity(); return; }
-
-        const monto  = parseFloat(document.getElementById('show-pago-monto').value);
-        const maxVal = parseFloat(document.getElementById('show-pago-monto').max);
-        if (!isNaN(maxVal) && monto > maxVal) {
-            alert(`El monto no puede superar el saldo pendiente ($${maxVal.toFixed(2)})`);
-            return;
-        }
+        if (!window.erroresFormulario.validar(form)) return;
 
         const idHonorario = document.getElementById('show-pago-id').value;
         const formData = new FormData(form);
@@ -673,19 +666,15 @@
         fetch(`/recepcion/honorarios/${idHonorario}/pago`, {
             method: 'POST',
             body: formData,
-            headers: { 'X-Requested-With': 'XMLHttpRequest', 'X-CSRF-TOKEN': csrfToken }
+            headers: { Accept: 'application/json', 'X-Requested-With': 'XMLHttpRequest', 'X-CSRF-TOKEN': csrfToken }
         })
-        .then(r => r.json())
-        .then(data => {
-            if (data.success) {
-                cerrarModalPagoShow();
-                setTimeout(() => window.location.reload(), 800);
-            } else {
-                alert(data.message || 'Error al registrar el pago');
-            }
-        })
-        .catch(() => alert('Error al procesar el pago'))
-        .finally(() => { btn.textContent = 'Registrar Pago'; btn.disabled = false; });
+        .then(window.leerRespuesta)
+        .then(data => window.recargarConAviso(data.message))
+        .catch(error => {
+            window.mostrarErrorGuardar(form, error);
+            btn.textContent = 'Registrar Pago';
+            btn.disabled = false;
+        });
     });
 
     // Cerrar al click fuera del modal

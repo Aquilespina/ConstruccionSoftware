@@ -271,7 +271,7 @@
                             Nuevo Comentario *
                             <span id="lbl-cambio-estado" style="font-size:11px; color:#64748b; font-weight:400; margin-left:6px;"></span>
                         </label>
-                        <textarea id="editar-nuevo-comentario"
+                        <textarea id="editar-nuevo-comentario" name="nuevo_comentario"
                                   class="form-control" rows="3" maxlength="800" required
                                   placeholder="Describe la evolución, tratamiento o motivo del cambio de estado..."></textarea>
                         <small class="form-text text-muted">Se agregará al historial con fecha, hora y cambio de estado.</small>

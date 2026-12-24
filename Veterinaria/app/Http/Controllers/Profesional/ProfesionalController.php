@@ -38,22 +38,10 @@ class ProfesionalController extends Controller
     }
 
     /**
-     * Show the form for creating a new resource.
-     */
-    public function create()
-    {
-        return response()->json([
-            'message' => 'Use el método store para crear un nuevo profesional'
-        ]);
-    }
-
-    /**
      * Store a newly created resource in storage.
      */
     public function store(Request $request)
     {
-        DB::beginTransaction();
-        
         try {
             $validator = Validator::make(
                 $this->datosParaValidacion($request),
@@ -72,8 +60,6 @@ class ProfesionalController extends Controller
             $data = $this->normalizarDatosProfesional($validator->validated());
             $profesional = Profesional::create($data);
 
-            DB::commit();
-
             return response()->json([
                 'success' => true,
                 'message' => 'Profesional creado correctamente',
@@ -81,11 +67,11 @@ class ProfesionalController extends Controller
             ], 201);
 
         } catch (\Exception $e) {
-            DB::rollBack();
-            
+            report($e);
+
             return response()->json([
                 'success' => false,
-                'message' => 'Error al crear el profesional: ' . $e->getMessage()
+                'message' => 'Error al crear el profesional'
             ], 500);
         }
     }
@@ -128,21 +114,13 @@ class ProfesionalController extends Controller
             ]);
 
         } catch (\Exception $e) {
+            report($e);
+
             return response()->json([
                 'success' => false,
-                'message' => 'Error al obtener el profesional: ' . $e->getMessage()
+                'message' => 'Error al obtener el profesional'
             ], 500);
         }
-    }
-
-    /**
-     * Show the form for editing the specified resource.
-     */
-    public function edit(string $id)
-    {
-        return response()->json([
-            'message' => 'Use el método show para obtener datos del profesional'
-        ]);
     }
 
     /**
@@ -150,8 +128,6 @@ class ProfesionalController extends Controller
      */
     public function update(Request $request, string $id)
     {
-        DB::beginTransaction();
-        
         try {
             $profesional = Profesional::find($id);
             
@@ -182,8 +158,6 @@ class ProfesionalController extends Controller
             }
             $profesional->update($data);
 
-            DB::commit();
-
             return response()->json([
                 'success' => true,
                 'message' => 'Profesional actualizado correctamente',
@@ -191,11 +165,11 @@ class ProfesionalController extends Controller
             ]);
 
         } catch (\Exception $e) {
-            DB::rollBack();
-            
+            report($e);
+
             return response()->json([
                 'success' => false,
-                'message' => 'Error al actualizar el profesional: ' . $e->getMessage()
+                'message' => 'Error al actualizar el profesional'
             ], 500);
         }
     }
@@ -205,8 +179,6 @@ class ProfesionalController extends Controller
      */
     public function destroy(string $id)
     {
-        DB::beginTransaction();
-        
         try {
             $profesional = Profesional::find($id);
             
@@ -222,13 +194,11 @@ class ProfesionalController extends Controller
             if ($tieneCitas) {
                 return response()->json([
                     'success' => false,
-                    'message' => 'No se puede eliminar el profesional porque tiene citas asociadas'
-                ], 422);
+                    'message' => 'Este profesional tiene citas y no se puede eliminar. Edítalo y márcalo como inactivo.'
+                ], 409);
             }
 
             $profesional->delete();
-
-            DB::commit();
 
             return response()->json([
                 'success' => true,
@@ -236,11 +206,11 @@ class ProfesionalController extends Controller
             ]);
 
         } catch (\Exception $e) {
-            DB::rollBack();
-            
+            report($e);
+
             return response()->json([
                 'success' => false,
-                'message' => 'Error al eliminar el profesional: ' . $e->getMessage()
+                'message' => 'Error al eliminar el profesional'
             ], 500);
         }
     }
@@ -251,7 +221,7 @@ class ProfesionalController extends Controller
     public function porEspecialidad($especialidad)
     {
         try {
-            $profesionales = Profesional::where('especialidad', $especialidad)
+            $profesionales = Profesional::where('especialidad', 'like', '%'.$especialidad.'%')
                             ->where('activo', true)
                             ->orderBy('nombre')
                             ->get();
@@ -263,9 +233,11 @@ class ProfesionalController extends Controller
             ]);
 
         } catch (\Exception $e) {
+            report($e);
+
             return response()->json([
                 'success' => false,
-                'message' => 'Error al obtener profesionales por especialidad: ' . $e->getMessage()
+                'message' => 'Error al obtener profesionales por especialidad'
             ], 500);
         }
     }
@@ -287,9 +259,11 @@ class ProfesionalController extends Controller
             ]);
 
         } catch (\Exception $e) {
+            report($e);
+
             return response()->json([
                 'success' => false,
-                'message' => 'Error al obtener profesionales activos: ' . $e->getMessage()
+                'message' => 'Error al obtener profesionales activos'
             ], 500);
         }
     }
@@ -330,9 +304,11 @@ class ProfesionalController extends Controller
             ]);
 
         } catch (\Exception $e) {
+            report($e);
+
             return response()->json([
                 'success' => false,
-                'message' => 'Error al cambiar estado: ' . $e->getMessage()
+                'message' => 'Error al cambiar estado'
             ], 500);
         }
     }
@@ -356,9 +332,11 @@ class ProfesionalController extends Controller
             ]);
 
         } catch (\Exception $e) {
+            report($e);
+
             return response()->json([
                 'success' => false,
-                'message' => 'Error al obtener especialidades: ' . $e->getMessage()
+                'message' => 'Error al obtener especialidades'
             ], 500);
         }
     }
@@ -459,7 +437,8 @@ class ProfesionalController extends Controller
             unset($data['especialidades']);
         }
 
-        $data['activo'] = (bool) ($data['activo'] ?? true);
+        // Una casilla sin marcar no se envía: su ausencia significa «inactivo»
+        $data['activo'] = (bool) ($data['activo'] ?? false);
 
         return $data;
     }
@@ -563,9 +542,11 @@ class ProfesionalController extends Controller
 
             return SimpleXlsxExporter::download($filename, $headers, $rows, 'Profesionales');
         } catch (\Exception $e) {
+            report($e);
+
             return response()->json([
                 'success' => false,
-                'message' => 'Error al exportar profesionales: ' . $e->getMessage(),
+                'message' => 'Error al exportar profesionales',
             ], 500);
         }
     }
