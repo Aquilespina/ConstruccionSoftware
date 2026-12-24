@@ -1,7 +1,9 @@
 <?php
 
-test('the application returns a successful response', function () {
-    $response = $this->get('/');
+test('la raíz redirige al login', function () {
+    $this->get('/')->assertRedirect(route('login'));
+});
 
-    $response->assertStatus(200);
+test('la página de login carga', function () {
+    $this->withoutVite()->get('/login')->assertStatus(200);
 });

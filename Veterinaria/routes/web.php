@@ -41,6 +41,8 @@ if (env('DB_PING', false)) {
 // ─── Setup inicial: crea el usuario recepcionista ───────────────────────────
 // Visita /setup/vetclinic2024 para generar el usuario.
 // ELIMINA esta ruta del hosting una vez creado el usuario.
+// Solo en local: el token y la contraseña son públicos en el repositorio.
+if (app()->environment('local')) {
 Route::get('/setup/{token}', function (string $token) {
     if ($token !== 'vetclinic2024') {
         abort(403);
@@ -70,6 +72,7 @@ Route::get('/setup/{token}', function (string $token) {
         <b>Rol:</b> recepcionista<br><br>
         <b style="color:#dc2626">&#9888; Elimina esta ruta del hosting después de usarla.</b></h2>', 201);
 })->name('setup');
+}
 // ────────────────────────────────────────────────────────────────────────────
 
 // Dashboards por rol
