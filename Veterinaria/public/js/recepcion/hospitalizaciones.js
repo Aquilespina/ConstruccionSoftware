@@ -63,24 +63,13 @@ function abrirModalHospitalizacion() {
 function cerrarModalHospitalizacion() {
     document.getElementById('modal-hospitalizacion').style.display = 'none';
     document.getElementById('form-hospitalizacion').reset();
+    window.erroresFormulario.limpiar(document.getElementById('form-hospitalizacion'));
     document.body.style.overflow = 'auto';
 }
 
 async function guardarHospitalizacion() {
     const form = document.getElementById('form-hospitalizacion');
-
-    // Validación front: observaciones obligatoria
-    const obs = document.getElementById('hospitalizacion-observaciones');
-    if (!obs.value.trim()) {
-        obs.focus();
-        mostrarAlerta('Las observaciones son obligatorias.', 'error');
-        return;
-    }
-
-    if (!form.checkValidity()) {
-        form.reportValidity();
-        return;
-    }
+    if (!window.erroresFormulario.validar(form)) return;
 
     const btn = document.querySelector('#modal-hospitalizacion .btn-primary');
     const txtOriginal = btn.textContent;
@@ -92,20 +81,12 @@ async function guardarHospitalizacion() {
         const res  = await fetch('/recepcion/hospitalizaciones', {
             method: 'POST',
             body:   formData,
-            headers: { 'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]')?.content ?? '', 'X-Requested-With': 'XMLHttpRequest' }
+            headers: { Accept: 'application/json', 'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]')?.content ?? '', 'X-Requested-With': 'XMLHttpRequest' }
         });
-        const data = await res.json();
-
-        if (data.success) {
-            cerrarModalHospitalizacion();
-            mostrarAlerta(data.message, 'success');
-            setTimeout(() => location.reload(), 1200);
-        } else {
-            const errores = data.errors ? Object.values(data.errors).flat().join(' · ') : data.message;
-            mostrarAlerta(errores, 'error');
-        }
+        const data = await window.leerRespuesta(res);
+        window.recargarConAviso(data.message);
     } catch (e) {
-        mostrarAlerta('Error al registrar la hospitalización.', 'error');
+        window.mostrarErrorGuardar(form, e);
     } finally {
         btn.disabled = false;
         btn.textContent = txtOriginal;
@@ -116,10 +97,9 @@ async function guardarHospitalizacion() {
 async function verHospitalizacion(id) {
     try {
         const res  = await fetch(`/recepcion/hospitalizaciones/${id}`, {
-            headers: { 'X-Requested-With': 'XMLHttpRequest', 'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]')?.content ?? '' }
+            headers: { Accept: 'application/json', 'X-Requested-With': 'XMLHttpRequest', 'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]')?.content ?? '' }
         });
-        const data = await res.json();
-        if (!data.success) { mostrarAlerta(data.message, 'error'); return; }
+        const data = await window.leerRespuesta(res);
 
         const h = data.hospitalizacion;
         const fmt = dt => dt ? new Date(dt).toLocaleString('es-MX', { day:'2-digit', month:'2-digit', year:'numeric', hour:'2-digit', minute:'2-digit' }) : '—';
@@ -167,7 +147,7 @@ async function verHospitalizacion(id) {
         document.getElementById('modal-ver-hospitalizacion').style.display = 'flex';
         document.body.style.overflow = 'hidden';
     } catch (e) {
-        mostrarAlerta('Error al cargar los datos.', 'error');
+        mostrarAlerta(e.message, 'error');
     }
 };
 
@@ -180,10 +160,9 @@ function cerrarModalVer() {
 async function editarHospitalizacion(id) {
     try {
         const res  = await fetch(`/recepcion/hospitalizaciones/${id}/editar`, {
-            headers: { 'X-Requested-With': 'XMLHttpRequest', 'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]')?.content ?? '' }
+            headers: { Accept: 'application/json', 'X-Requested-With': 'XMLHttpRequest', 'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]')?.content ?? '' }
         });
-        const data = await res.json();
-        if (!data.success) { mostrarAlerta(data.message, 'error'); return; }
+        const data = await window.leerRespuesta(res);
 
         const h = data.hospitalizacion;
 
@@ -209,12 +188,13 @@ async function editarHospitalizacion(id) {
             fechaEgresoInput.value = '';
         }
 
+        window.erroresFormulario.limpiar(document.getElementById('form-editar-hospitalizacion'));
         actualizarLabelCambio();
 
         document.getElementById('modal-editar-hospitalizacion').style.display = 'flex';
         document.body.style.overflow = 'hidden';
     } catch (e) {
-        mostrarAlerta('Error al cargar los datos.', 'error');
+        mostrarAlerta(e.message, 'error');
     }
 }
 
@@ -246,9 +226,9 @@ async function guardarEdicionHospitalizacion() {
     const estadoNuevo = document.getElementById('editar-estado').value;
     const comentario  = document.getElementById('editar-nuevo-comentario');
 
+    const form = document.getElementById('form-editar-hospitalizacion');
     if (!comentario.value.trim()) {
-        comentario.focus();
-        mostrarAlerta('El comentario es obligatorio para registrar el cambio.', 'error');
+        window.erroresFormulario.mostrar(form, { nuevo_comentario: 'Escribe un comentario para registrar el cambio.' });
         return;
     }
 
@@ -287,20 +267,12 @@ async function guardarEdicionHospitalizacion() {
         const res  = await fetch(`/recepcion/hospitalizaciones/${id}`, {
             method:  'POST',
             body:    body,
-            headers: { 'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]')?.content ?? '', 'X-Requested-With': 'XMLHttpRequest' }
+            headers: { Accept: 'application/json', 'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]')?.content ?? '', 'X-Requested-With': 'XMLHttpRequest' }
         });
-        const data = await res.json();
-
-        if (data.success) {
-            cerrarModalEditar();
-            mostrarAlerta(data.message, 'success');
-            setTimeout(() => location.reload(), 1200);
-        } else {
-            const errores = data.errors ? Object.values(data.errors).flat().join(' · ') : data.message;
-            mostrarAlerta(errores, 'error');
-        }
+        const data = await window.leerRespuesta(res);
+        window.recargarConAviso(data.message);
     } catch (e) {
-        mostrarAlerta('Error al guardar los cambios.', 'error');
+        window.mostrarErrorGuardar(form, e);
     } finally {
         btn.disabled = false;
         btn.textContent = txtOriginal;
@@ -315,12 +287,5 @@ function esc(str) {
 }
 
 function mostrarAlerta(mensaje, tipo) {
-    const el = document.createElement('div');
-    el.style.cssText = `position:fixed;top:20px;right:20px;padding:14px 20px;border-radius:8px;
-        color:#fff;font-weight:500;z-index:99999;max-width:420px;font-size:13px;
-        background:${tipo==='success'?'#10b981':tipo==='error'?'#ef4444':'#f59e0b'};
-        box-shadow:0 4px 12px rgba(0,0,0,.15);`;
-    el.textContent = mensaje;
-    document.body.appendChild(el);
-    setTimeout(() => { el.style.opacity = '0'; el.style.transition = 'opacity .3s'; setTimeout(() => el.remove(), 300); }, 4000);
+    window.avisar(mensaje, tipo);
 }

@@ -1,11 +1,11 @@
 @extends('dash.recepcion')
 
-@section('page-title', 'Gestión de Profesionales')
+@section('page-title', 'Profesionales')
 
 @push('styles')
-  <link rel="stylesheet" href="{{ asset('css/recepcion/medicos.css') }}">
-  <link rel="stylesheet" href="{{ asset('css/recepcion/form-validation.css') }}">
-  <link rel="stylesheet" href="{{ asset('css/recepcion/entity-detail.css') }}">
+  <link rel="stylesheet" href="{{ asset('css/recepcion/medicos.css') }}?v={{ filemtime(public_path('css/recepcion/medicos.css')) }}">
+  <link rel="stylesheet" href="{{ asset('css/recepcion/form-validation.css') }}?v={{ filemtime(public_path('css/recepcion/form-validation.css')) }}">
+  <link rel="stylesheet" href="{{ asset('css/recepcion/entity-detail.css') }}?v={{ filemtime(public_path('css/recepcion/entity-detail.css')) }}">
   <style>
     /* Estilos generales */
     :root {
@@ -174,7 +174,7 @@
     .search-input:focus, .filter-select:focus, .form-control:focus {
       outline: none;
       border-color: var(--primary);
-      box-shadow: 0 0 0 3px rgba(5, 150, 105, 0.1);
+      box-shadow: 0 0 0 3px rgb(var(--marca-rgb, 5 150 105) / 0.1);
     }
 
     /* Tabla */
@@ -832,7 +832,7 @@ document.addEventListener('DOMContentLoaded', function() {
 
     const searchInput = document.getElementById('search-profesionales');
     if (searchInput) {
-        searchInput.addEventListener('input', filtrarProfesionales);
+        searchInput.addEventListener('input', aplicarFiltrosProfesionales);
     }
 
     const filterEspecialidad = document.getElementById('filter-especialidad');
@@ -1091,34 +1091,18 @@ function exportarProfesionales() {
     window.location.href = url;
 }
 
+// Texto, especialidad y estado se aplican a la vez
 function aplicarFiltrosProfesionales() {
-  const especialidad = document.getElementById('filter-especialidad').value.toLowerCase();
-  const estado = document.getElementById('filter-estado-profesional').value; // '1', '0' o ''
-  const rows = document.querySelectorAll('#tabla-profesionales tr');
-    
-  rows.forEach(row => {
-    const especialidadCell = row.cells[3]?.textContent.toLowerCase() || '';
-    const activoText = (row.cells[5]?.textContent || '').trim().toLowerCase(); // 'sí' o 'no'
-        
-    const especialidadMatch = !especialidad || especialidadCell.includes(especialidad);
-    let estadoMatch = true;
-    if (estado === '1') {
-      estadoMatch = activoText.includes('sí');
-    } else if (estado === '0') {
-      estadoMatch = activoText.includes('no');
-    }
-        
-    row.style.display = (especialidadMatch && estadoMatch) ? '' : 'none';
-  });
-}
+    const texto = document.getElementById('search-profesionales').value.trim().toLowerCase();
+    const especialidad = document.getElementById('filter-especialidad').value.toLowerCase();
+    const estado = document.getElementById('filter-estado-profesional').value;
 
-function filtrarProfesionales() {
-    const searchTerm = this.value.toLowerCase();
-    const rows = document.querySelectorAll('#tabla-profesionales tr');
-    
-    rows.forEach(row => {
-        const text = row.textContent.toLowerCase();
-        row.style.display = text.includes(searchTerm) ? '' : 'none';
+    document.querySelectorAll('#tabla-profesionales tr').forEach((fila) => {
+        const activo = (fila.cells[5]?.textContent || '').trim().toLowerCase() === 'sí' ? '1' : '0';
+        const visible = fila.textContent.toLowerCase().includes(texto)
+            && (fila.cells[3]?.textContent || '').toLowerCase().includes(especialidad)
+            && (!estado || activo === estado);
+        fila.style.display = visible ? '' : 'none';
     });
 }
 
@@ -1148,97 +1132,27 @@ function cerrarModalProfesional() {
 
 async function guardarProfesional() {
     const form = document.getElementById('form-profesional');
-    if (!form) return;
-
+    window.erroresFormulario.limpiar(form);
     if (!validarFormularioProfesional()) {
-        alert('Revise los campos marcados antes de guardar.');
+        form.querySelector('.is-invalid')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
         return;
     }
 
-  // Enviar al endpoint web configurado en el action del formulario
-  const formData = new FormData(form);
-  const profesionalRfc = document.getElementById('profesional-id').value;
-  const method = 'POST';
-  const baseUrl = '{{ url("recepcion/profesionales") }}';
-  let url = form.action;
-  if (profesionalRfc) {
-    url = `${baseUrl}/${encodeURIComponent(profesionalRfc)}`;
-    formData.append('_method', 'PUT');
-  }
+    const formData = new FormData(form);
+    const rfc = document.getElementById('profesional-id').value;
+    if (rfc) formData.append('_method', 'PUT');
 
+    const boton = document.querySelector('#modal-profesional [onclick="guardarProfesional()"]');
+    if (boton) boton.disabled = true;
     try {
-    const response = await fetch(url, opcionesFetchProfesional({
-      method: method,
-            body: formData
-        }));
-
-        // Verificar si la respuesta es JSON
-        const contentType = response.headers.get('content-type');
-        if (!response.ok) {
-            let errorMessage = `Error ${response.status}: ${response.statusText}`;
-            
-            // Intentar obtener más detalles del error
-            try {
-                if (contentType && contentType.includes('application/json')) {
-                    const errorData = await response.json();
-                    console.error('Respuesta JSON del servidor:', errorData);
-                    
-                    // Si hay errores de validación específicos
-                    if (errorData.errors && typeof errorData.errors === 'object') {
-                        const errorDetails = [];
-                        for (const [field, messages] of Object.entries(errorData.errors)) {
-                            if (Array.isArray(messages)) {
-                                errorDetails.push(`${field}: ${messages.join(', ')}`);
-                            } else {
-                                errorDetails.push(`${field}: ${messages}`);
-                            }
-                        }
-                        errorMessage = errorDetails.join('\n');
-                        console.error('Errores de validación detallados:', errorData.errors);
-                    } else if (errorData.message) {
-                        errorMessage = errorData.message;
-                    }
-                } else {
-                    const textResponse = await response.text();
-                    console.error('Respuesta de error (HTML):', textResponse.substring(0, 500));
-                    
-                    // Si es HTML, podría ser redirección de login
-                    if (textResponse.includes('login') || response.status === 419) {
-                        errorMessage = 'Error de autenticación. Por favor, inicie sesión nuevamente.';
-                    } else if (response.status === 422) {
-                        errorMessage = 'Error de validación. Verifique los datos ingresados.';
-                    } else if (response.status === 500) {
-                        errorMessage = 'Error interno del servidor. Contacte al administrador.';
-                    }
-                }
-            } catch (parseError) {
-                console.error('Error parseando respuesta:', parseError);
-            }
-            
-            throw new Error(errorMessage);
-        }
-
-        // Verificar que la respuesta sea JSON
-        if (!contentType || !contentType.includes('application/json')) {
-            const textResponse = await response.text();
-            console.warn('Respuesta no JSON recibida:', textResponse.substring(0, 200));
-            throw new Error('El servidor respondió con un formato inesperado');
-        }
-
-        const data = await response.json();
-        
-        cerrarModalProfesional();
-        const msg = (data && data.message) ? data.message : 'Profesional guardado correctamente';
-        alert(msg);
-        
-        // Recargar la página para mostrar los cambios
-        setTimeout(() => {
-            location.reload();
-        }, 1000);
-        
-    } catch (err) {
-        console.error('Error completo:', err);
-        alert('Error al guardar el profesional: ' + err.message);
+        const data = await window.leerRespuesta(await fetch(rfc ? urlProfesional(rfc) : form.action, opcionesFetchProfesional({
+            method: 'POST',
+            body: formData,
+        })));
+        window.recargarConAviso(data.message);
+    } catch (error) {
+        window.mostrarErrorGuardar(form, error);
+        if (boton) boton.disabled = false;
     }
 }
 
@@ -1247,14 +1161,9 @@ function obtenerDatosProfesionalRespuesta(payload) {
 }
 
 function formatearFechaCita(fecha) {
-    if (!fecha) {
-        return 'N/A';
-    }
-    const date = new Date(fecha);
-    if (Number.isNaN(date.getTime())) {
-        return fecha;
-    }
-    return date.toLocaleDateString('es-MX', { day: '2-digit', month: 'short', year: 'numeric' });
+    // Llega como AAAA-MM-DD…: se muestra sin convertir la zona horaria
+    const [anio, mes, dia] = String(fecha || '').substring(0, 10).split('-');
+    return dia ? `${dia}/${mes}/${anio}` : 'N/A';
 }
 
 function obtenerInicialesProfesional(nombre) {
@@ -1289,9 +1198,9 @@ function renderizarCitasProfesional(citas) {
         <tr>
             <td>${formatearFechaCita(cita.fecha)}</td>
             <td>${cita.horario ?? 'N/A'}</td>
-            <td>${cita.mascota?.nombre ?? 'N/A'}</td>
-            <td>${cita.mascota?.especie ?? 'N/A'}</td>
-            <td>${cita.tipo_servicio ?? cita.tipo_cita ?? 'N/A'}</td>
+            <td>${escaparHtml(cita.mascota?.nombre ?? 'N/A')}</td>
+            <td>${escaparHtml(cita.mascota?.especie ?? 'N/A')}</td>
+            <td>${escaparHtml(cita.tipo_servicio ?? cita.tipo_cita ?? 'N/A')}</td>
             <td>${cita.estado ?? 'N/A'}</td>
         </tr>
     `).join('');
@@ -1337,7 +1246,7 @@ async function verProfesional(rfc) {
         cargarDetalleProfesionalEnVista(payload);
     } catch (error) {
         console.error('Error cargando profesional:', error);
-        alert('Error al cargar los datos del profesional');
+        window.avisar('Error al cargar los datos del profesional');
         cerrarModalVerProfesional();
     }
 }
@@ -1355,7 +1264,7 @@ function editarProfesionalDesdeDetalle() {
         || document.getElementById('ver-profesional-rfc-valor')?.textContent?.trim();
 
     if (!rfc || rfc === '-') {
-        alert('No se pudo identificar el profesional a editar.');
+        window.avisar('No se pudo identificar el profesional a editar.');
         return;
     }
 
@@ -1366,34 +1275,28 @@ function editarProfesionalDesdeDetalle() {
 async function eliminarProfesional(rfc) {
     const rfcEliminar = rfc || document.getElementById('profesional-id')?.value;
     if (!rfcEliminar) {
-        alert('No se pudo identificar el profesional a eliminar');
+        window.avisar('No se pudo identificar el profesional a eliminar');
         return;
     }
 
-    const confirmado = confirm('¿Está seguro de eliminar este profesional? Esta acción no se puede deshacer.');
-    if (!confirmado) {
+    if (!await window.confirmar('¿Eliminar este profesional? No se puede deshacer.', { accion: 'Eliminar', peligro: true })) {
         return;
     }
 
     try {
-        const response = await fetch(urlProfesional(rfcEliminar), opcionesFetchProfesional({
-            method: 'DELETE',
-        }));
-        const data = await respuestaJsonProfesional(response);
-
-        cerrarModalProfesional();
-        cerrarModalVerProfesional();
-        alert(data?.message || 'Profesional eliminado correctamente');
-        location.reload();
+        const data = await window.leerRespuesta(await fetch(urlProfesional(rfcEliminar), opcionesFetchProfesional({
+            method: 'POST',
+            body: new URLSearchParams({ _method: 'DELETE' }),
+        })));
+        window.recargarConAviso(data.message);
     } catch (error) {
-        console.error('Error eliminando profesional:', error);
-        alert('Error al eliminar el profesional: ' + error.message);
+        window.avisar(error.message, 'error');
     }
 }
 
 async function editarProfesional(rfc) {
     if (!rfc || rfc === 'null' || rfc === 'undefined') {
-        alert('No se pudo identificar el profesional a editar.');
+        window.avisar('No se pudo identificar el profesional a editar.');
         return;
     }
 
@@ -1430,7 +1333,7 @@ async function editarProfesional(rfc) {
         
     } catch (error) {
         console.error('Error cargando profesional:', error);
-        alert('Error al cargar los datos del profesional');
+        window.avisar('Error al cargar los datos del profesional');
     }
 }
 

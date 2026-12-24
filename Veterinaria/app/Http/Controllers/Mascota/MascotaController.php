@@ -207,7 +207,6 @@ class MascotaController extends Controller
                 'success' => true,
                 'message' => 'Mascota creada correctamente',
                 'mascota' => $mascota,
-                'columnas_disponibles' => $columnNames,
             ], 201);
         } catch (\Illuminate\Validation\ValidationException $e) {
             return response()->json([

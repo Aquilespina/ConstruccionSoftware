@@ -1,8 +1,8 @@
 @extends('dash.recepcion')
-@section('page-title', 'Gestión de Propietarios')
+@section('page-title', 'Propietarios')
 @push('styles')
-  <link rel="stylesheet" href="{{ asset('css/recepcion/propietarios.css') }}">
-  <link rel="stylesheet" href="{{ asset('css/recepcion/form-validation.css') }}">
+  <link rel="stylesheet" href="{{ asset('css/recepcion/propietarios.css') }}?v={{ filemtime(public_path('css/recepcion/propietarios.css')) }}">
+  <link rel="stylesheet" href="{{ asset('css/recepcion/form-validation.css') }}?v={{ filemtime(public_path('css/recepcion/form-validation.css')) }}">
 @endpush
 @section('content')
 <section id="mod-propietarios" class="module active">
@@ -285,6 +285,6 @@
 </div>
 </section>
 
-<script src="{{ asset('js/recepcion/form-validation.js') }}"></script>
-<script src="{{ asset('js/recepcion/propietarios.js') }}"></script>
+<script src="{{ asset('js/recepcion/form-validation.js') }}?v={{ filemtime(public_path('js/recepcion/form-validation.js')) }}"></script>
+<script src="{{ asset('js/recepcion/propietarios.js') }}?v={{ filemtime(public_path('js/recepcion/propietarios.js')) }}"></script>
 @endsection

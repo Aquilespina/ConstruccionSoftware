@@ -1,7 +1,7 @@
 @extends('dash.recepcion')
 @section('page-title', 'Reporte General de Honorarios')
 @push('styles')
-<link rel="stylesheet" href="{{ asset('css/recepcion/honorarios.css') }}">
+<link rel="stylesheet" href="{{ asset('css/recepcion/honorarios.css') }}?v={{ filemtime(public_path('css/recepcion/honorarios.css')) }}">
 <style>
     .rpt-container { max-width: 1100px; margin: 0 auto; padding: 0 0 48px; }
 
@@ -26,10 +26,10 @@
         font-size: 13px; color: #1e293b;
     }
     .rpt-filter-bar .btn-apply {
-        background: #2563eb; color: #fff; border: none; border-radius: 6px;
+        background: var(--primary, #059669); color: #fff; border: none; border-radius: 6px;
         padding: 7px 16px; font-size: 13px; font-weight: 600; cursor: pointer;
     }
-    .rpt-filter-bar .btn-apply:hover { background: #1d4ed8; }
+    .rpt-filter-bar .btn-apply:hover { background: var(--primary-dark, #047857); }
     .rpt-filter-bar .btn-clear {
         background: #f1f5f9; color: #475569; border: none; border-radius: 6px;
         padding: 7px 14px; font-size: 13px; cursor: pointer;
@@ -358,7 +358,7 @@
                 <tbody>
                     @foreach($masAntiguos as $h)
                     @php
-                        $dias = (int) now()->startOfDay()->diffInDays(\Carbon\Carbon::parse($h->fecha_ingreso)->startOfDay());
+                        $dias = (int) now()->startOfDay()->diffInDays(\Carbon\Carbon::parse($h->fecha_ingreso)->startOfDay(), true);
                         $diasClase = $dias > 60 ? 'dias-danger' : ($dias > 30 ? 'dias-warn' : 'dias-ok');
                     @endphp
                     <tr>

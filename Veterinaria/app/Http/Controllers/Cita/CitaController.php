@@ -11,6 +11,7 @@ use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 
 class CitaController extends Controller
 {
@@ -20,7 +21,7 @@ class CitaController extends Controller
 
     public function index()
     {
-        $mascotas = Mascota::orderBy('nombre')->get(['id_mascota', 'nombre']);
+        $mascotas = Mascota::with('propietario')->orderBy('nombre')->get(['id_mascota', 'nombre', 'estado', 'id_propietario']);
         $profesionales = Profesional::orderBy('nombre')->get(['rfc', 'nombre', 'activo']);
 
         $hoy = Carbon::today();
@@ -38,7 +39,11 @@ class CitaController extends Controller
             return $this->formatearCitaParaCalendario($cita);
         })->values();
 
+        // Para avisar en el formulario antes de enviarlo
+        $horarioClinica = array_intersect_key(Clinica::datos(), array_flip(['hora_apertura', 'hora_cierre', 'dias_trabajo']));
+
         return view('dash.recepcion.citas', compact(
+            'horarioClinica',
             'mascotas',
             'profesionales',
             'citasHoy',
@@ -51,200 +56,97 @@ class CitaController extends Controller
 
     public function store(Request $request)
     {
-        try {
-            $validator = Validator::make(
-                $request->all(),
-                $this->reglasCita(),
-                $this->mensajesValidacionCita()
-            );
+        $data = $this->validarCita($request);
+        $cita = Cita::create($data);
 
-            if ($validator->fails()) {
-                return response()->json([
-                    'success' => false,
-                    'message' => 'Error de validación',
-                    'errors' => $validator->errors(),
-                ], 422);
-            }
-
-            $data = $this->normalizarDatosCita($validator->validated());
-            $this->validarHorarioDeAtencion($data);
-            $this->validarConflictoHorario($data);
-
-            $cita = Cita::create($data);
-
-            return response()->json([
-                'success' => true,
-                'message' => 'Cita creada correctamente',
-                'data' => $cita->load(['mascota.propietario', 'profesional']),
-            ], 201);
-        } catch (\InvalidArgumentException $e) {
-            return response()->json([
-                'success' => false,
-                'message' => $e->getMessage(),
-            ], 422);
-        } catch (\Exception $e) {
-            return response()->json([
-                'success' => false,
-                'message' => 'Error al crear la cita: ' . $e->getMessage(),
-            ], 500);
-        }
+        return response()->json([
+            'success' => true,
+            'message' => 'Cita creada correctamente',
+            'data' => $cita->load(['mascota.propietario', 'profesional']),
+        ], 201);
     }
 
     public function show(string $id)
     {
-        try {
-            $cita = Cita::with(['mascota.propietario', 'profesional'])->find($id);
+        $cita = Cita::with(['mascota.propietario', 'profesional'])->find($id);
 
-            if (!$cita) {
-                return response()->json([
-                    'success' => false,
-                    'message' => 'Cita no encontrada',
-                ], 404);
-            }
-
-            return response()->json([
-                'success' => true,
-                'data' => $cita,
-                'message' => 'Cita obtenida correctamente',
-            ]);
-        } catch (\Exception $e) {
-            return response()->json([
-                'success' => false,
-                'message' => 'Error al obtener la cita: ' . $e->getMessage(),
-            ], 500);
-        }
+        return $cita
+            ? response()->json(['success' => true, 'data' => $cita])
+            : $this->noEncontrada();
     }
 
     public function update(Request $request, string $id)
     {
-        try {
-            $cita = Cita::find($id);
-
-            if (!$cita) {
-                return response()->json([
-                    'success' => false,
-                    'message' => 'Cita no encontrada',
-                ], 404);
-            }
-
-            $validator = Validator::make(
-                $request->all(),
-                $this->reglasCita($id),
-                $this->mensajesValidacionCita()
-            );
-
-            if ($validator->fails()) {
-                return response()->json([
-                    'success' => false,
-                    'message' => 'Error de validación',
-                    'errors' => $validator->errors(),
-                ], 422);
-            }
-
-            $data = $this->normalizarDatosCita($validator->validated());
-            // Cerrar o corregir una cita antigua no debe fallar por el horario actual
-            if ($cita->fecha->format('Y-m-d') !== $data['fecha'] || (string) $cita->horario !== $data['horario']) {
-                $this->validarHorarioDeAtencion($data);
-            }
-            $this->validarConflictoHorario($data, (int) $id);
-
-            $cita->update($data);
-
-            return response()->json([
-                'success' => true,
-                'message' => 'Cita actualizada correctamente',
-                'data' => $cita->fresh(['mascota.propietario', 'profesional']),
-            ]);
-        } catch (\InvalidArgumentException $e) {
-            return response()->json([
-                'success' => false,
-                'message' => $e->getMessage(),
-            ], 422);
-        } catch (\Exception $e) {
-            return response()->json([
-                'success' => false,
-                'message' => 'Error al actualizar la cita: ' . $e->getMessage(),
-            ], 500);
+        $cita = Cita::find($id);
+        if (! $cita) {
+            return $this->noEncontrada();
         }
+
+        $cita->update($this->validarCita($request, $cita));
+
+        return response()->json([
+            'success' => true,
+            'message' => 'Cita actualizada correctamente',
+            'data' => $cita->fresh(['mascota.propietario', 'profesional']),
+        ]);
     }
 
     public function destroy(string $id)
     {
-        try {
-            $cita = Cita::find($id);
+        $cita = Cita::find($id);
+        if (! $cita) {
+            return $this->noEncontrada();
+        }
 
-            if (!$cita) {
-                return response()->json([
-                    'success' => false,
-                    'message' => 'Cita no encontrada',
-                ], 404);
-            }
-
-            $cita->delete();
-
-            return response()->json([
-                'success' => true,
-                'message' => 'Cita eliminada correctamente',
-            ]);
-        } catch (\Exception $e) {
+        if ($cita->recetas()->exists()) {
             return response()->json([
                 'success' => false,
-                'message' => 'Error al eliminar la cita: ' . $e->getMessage(),
-            ], 500);
+                'message' => 'Esta cita tiene recetas y no se puede eliminar. Puedes cambiar su estado a «Cancelada».',
+            ], 409);
         }
+
+        $cita->delete();
+
+        return response()->json(['success' => true, 'message' => 'Cita eliminada correctamente']);
     }
 
     public function cambiarEstado(Request $request, string $id)
     {
-        try {
-            $cita = Cita::find($id);
-
-            if (!$cita) {
-                return response()->json([
-                    'success' => false,
-                    'message' => 'Cita no encontrada',
-                ], 404);
-            }
-
-            $validator = Validator::make($request->all(), [
-                'estado' => ['required', Rule::in(self::ESTADOS)],
-            ], [
-                'estado.required' => 'El estado es obligatorio.',
-                'estado.in' => 'Estado no válido.',
-            ]);
-
-            if ($validator->fails()) {
-                return response()->json([
-                    'success' => false,
-                    'message' => 'Error de validación',
-                    'errors' => $validator->errors(),
-                ], 422);
-            }
-
-            $cita->update(['estado' => $validator->validated()['estado']]);
-
-            return response()->json([
-                'success' => true,
-                'message' => 'Estado de la cita actualizado',
-                'data' => $cita->fresh(['mascota.propietario', 'profesional']),
-            ]);
-        } catch (\Exception $e) {
-            return response()->json([
-                'success' => false,
-                'message' => 'Error al cambiar el estado: ' . $e->getMessage(),
-            ], 500);
+        $cita = Cita::find($id);
+        if (! $cita) {
+            return $this->noEncontrada();
         }
+
+        $estado = $request->validate(['estado' => ['required', Rule::in(self::ESTADOS)]])['estado'];
+
+        // Al reactivar una cita cancelada su hueco puede estar ya ocupado
+        if ($cita->estado === 'Cancelada' && $estado !== 'Cancelada') {
+            $this->validarConflictoHorario([
+                'rfc_profesional' => $cita->rfc_profesional,
+                'fecha' => $cita->fecha->format('Y-m-d'),
+                'horario' => $cita->horario,
+            ], $cita->id_cita);
+        }
+
+        $cita->update(['estado' => $estado]);
+
+        return response()->json([
+            'success' => true,
+            'message' => 'Estado de la cita actualizado',
+            'data' => $cita->fresh(['mascota.propietario', 'profesional']),
+        ]);
     }
 
     public function calendario(Request $request)
     {
+        $request->validate(['mes' => 'nullable|integer|between:1,12', 'anio' => 'nullable|integer|between:2000,2100']);
         $mes = (int) $request->query('mes', now()->month);
         $anio = (int) $request->query('anio', now()->year);
 
         $inicio = Carbon::create($anio, $mes, 1)->startOfMonth();
         $fin = (clone $inicio)->endOfMonth();
 
-        $citas = Cita::with(['mascota', 'profesional'])
+        $citas = Cita::with(['mascota.propietario', 'profesional'])
             ->whereBetween('fecha', [$inicio->format('Y-m-d'), $fin->format('Y-m-d')])
             ->orderBy('fecha')
             ->orderBy('horario')
@@ -260,9 +162,54 @@ class CitaController extends Controller
         ]);
     }
 
-    private function reglasCita(?string $idCita = null): array
+    private function noEncontrada()
     {
-        $fechaRegla = $idCita ? 'required|date' : 'required|date|after_or_equal:today';
+        return response()->json(['success' => false, 'message' => 'Cita no encontrada'], 404);
+    }
+
+    /**
+     * Valida el formulario y la agenda. Cada error indica el campo que hay que corregir.
+     */
+    private function validarCita(Request $request, ?Cita $cita = null): array
+    {
+        $data = $this->normalizarDatosCita(
+            Validator::make($request->all(), $this->reglasCita($cita !== null), $this->mensajesValidacionCita())->validate()
+        );
+
+        if ($cita?->rfc_profesional !== $data['rfc_profesional']
+            && ! Profesional::whereKey($data['rfc_profesional'])->where('activo', 1)->exists()) {
+            throw ValidationException::withMessages(['rfc_profesional' => 'Ese profesional está inactivo. Elige otro.']);
+        }
+
+        if ((int) $cita?->id_mascota !== (int) $data['id_mascota']
+            && ! Mascota::whereKey($data['id_mascota'])->where('estado', 1)->exists()) {
+            throw ValidationException::withMessages(['id_mascota' => 'Esa mascota está inactiva. Actívala antes de agendar.']);
+        }
+
+        if ($data['estado'] === 'Cancelada') {
+            return $data;
+        }
+
+        // Cerrar o corregir una cita ya agendada no debe fallar por la agenda actual
+        $mismoMomento = $cita
+            && $cita->fecha->format('Y-m-d') === $data['fecha']
+            && (string) $cita->horario === $data['horario'];
+
+        if ($data['tipo_cita'] !== 'Urgencia' && ! $mismoMomento
+            && $fuera = Clinica::fueraDeHorario($data['fecha'], $data['horario'])) {
+            throw ValidationException::withMessages([$fuera[0] => $fuera[1]]);
+        }
+
+        if (! $mismoMomento || $cita->rfc_profesional !== $data['rfc_profesional'] || $cita->estado === 'Cancelada') {
+            $this->validarConflictoHorario($data, $cita?->id_cita);
+        }
+
+        return $data;
+    }
+
+    private function reglasCita(bool $editando): array
+    {
+        $fechaRegla = $editando ? 'required|date' : 'required|date|after_or_equal:today';
 
         return [
             'id_mascota' => 'required|integer|exists:mascota,id_mascota',
@@ -308,23 +255,8 @@ class CitaController extends Controller
         return $data;
     }
 
-    private function validarHorarioDeAtencion(array $data): void
-    {
-        if ($data['estado'] === 'Cancelada' || $data['tipo_cita'] === 'Urgencia') {
-            return;
-        }
-
-        if ($motivo = Clinica::motivoFueraDeHorario($data['fecha'], $data['horario'])) {
-            throw new \InvalidArgumentException($motivo);
-        }
-    }
-
     private function validarConflictoHorario(array $data, ?int $excluirId = null): void
     {
-        if (($data['estado'] ?? '') === 'Cancelada') {
-            return;
-        }
-
         $query = Cita::where('rfc_profesional', $data['rfc_profesional'])
             ->whereDate('fecha', $data['fecha'])
             ->where('estado', '!=', 'Cancelada');
@@ -336,13 +268,13 @@ class CitaController extends Controller
         // Con duración configurada también cuentan las citas que se solapan
         $duracion = max(1, (int) Clinica::datos()['duracion_cita']);
         $inicio = Carbon::parse($data['horario']);
-        $ocupado = $query->pluck('horario')
-            ->contains(fn ($hora) => abs($inicio->diffInMinutes(Carbon::parse($hora))) < $duracion);
+        $ocupada = $query->pluck('horario')
+            ->first(fn ($hora) => abs($inicio->diffInMinutes(Carbon::parse($hora))) < $duracion);
 
-        if ($ocupado) {
-            throw new \InvalidArgumentException(
-                'El profesional ya tiene una cita programada en esa fecha y hora.'
-            );
+        if ($ocupada) {
+            throw ValidationException::withMessages([
+                'horario' => 'El profesional ya tiene una cita a las '.substr((string) $ocupada, 0, 5).' ese día. Elige otra hora u otro profesional.',
+            ]);
         }
     }
 

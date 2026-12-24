@@ -36,16 +36,31 @@ beforeEach(function () {
         $t->string('nombre');
         $t->string('telefono')->nullable();
         $t->string('correo_electronico')->nullable();
+        $t->text('direccion')->nullable();
+        $t->timestamp('fecha_registro')->useCurrent();
+        $t->boolean('estado')->default(true);
+        $t->timestamps();
     });
     Schema::create('receta', function (Blueprint $t) {
         $t->id('id_receta');
         $t->integer('id_mascota');
+        $t->integer('id_cita')->nullable();
+        $t->string('medicamento')->nullable();
+        $t->string('tipo_medicamento')->nullable();
+        $t->string('dosis')->nullable();
+        $t->text('indicaciones')->nullable();
+        $t->date('proxima_cita')->nullable();
+        $t->timestamp('fecha')->useCurrent();
+        $t->timestamps();
     });
     Schema::create('profesional', function (Blueprint $t) {
         $t->string('rfc')->primary();
         $t->string('nombre');
+        $t->string('correo')->nullable();
         $t->string('especialidad')->nullable();
+        $t->string('turno')->nullable();
         $t->boolean('activo')->default(true);
+        $t->timestamps();
     });
     Schema::create('cita', function (Blueprint $t) {
         $t->id('id_cita');
@@ -54,26 +69,54 @@ beforeEach(function () {
         $t->string('tipo_cita')->nullable();
         $t->string('tipo_servicio')->nullable();
         $t->decimal('tarifa')->nullable();
+        $t->decimal('peso_mascota')->nullable();
+        $t->text('diagnostico')->nullable();
         $t->text('observaciones')->nullable();
         $t->date('fecha');
         $t->time('horario');
         $t->string('estado');
+        $t->timestamps();
     });
     Schema::create('honorario', function (Blueprint $t) {
         $t->id('id_honorario');
         $t->integer('id_mascota')->nullable();
+        $t->integer('id_hospitalizacion')->nullable();
+        $t->date('fecha_ingreso')->nullable();
+        $t->date('fecha_corte')->nullable();
+        $t->decimal('subtotal')->nullable();
+        $t->decimal('total_pagado')->default(0);
         $t->decimal('saldo_pendiente')->nullable();
+        $t->string('estado')->default('Pendiente');
+        $t->timestamps();
+    });
+    Schema::create('detalle_honorario', function (Blueprint $t) {
+        $t->id('id_detalle');
+        $t->integer('id_honorario');
+        $t->string('concepto');
+        $t->integer('cantidad')->default(1);
+        $t->decimal('precio_unitario')->nullable();
+        $t->decimal('importe')->nullable();
+        $t->timestamp('fecha_pago')->nullable();
+        $t->decimal('monto_pagado')->nullable();
+        $t->string('tipo_pago')->nullable();
+        $t->timestamps();
     });
     Schema::create('pago_honorario', function (Blueprint $t) {
         $t->id('id_pago');
         $t->integer('id_honorario')->nullable();
         $t->decimal('monto');
         $t->timestamp('fecha_pago');
+        $t->string('metodo_pago')->nullable();
+        $t->text('observaciones')->nullable();
     });
     Schema::create('hospitalizacion', function (Blueprint $t) {
         $t->id('id_hospitalizacion');
         $t->integer('id_mascota')->nullable();
+        $t->timestamp('fecha_ingreso')->nullable();
+        $t->timestamp('fecha_egreso')->nullable();
         $t->string('estado');
+        $t->text('observaciones')->nullable();
+        $t->timestamps();
     });
 
     // La misma migración que se ejecuta al desplegar; repetirla no debe fallar
@@ -165,21 +208,71 @@ test('quien administra no puede quitarse su propio acceso', function () {
     $this->putJson($url, datosUsuario($propios + ['tipo_permiso' => 'administrador']))->assertOk();
 });
 
-test('el administrador entra a todas las pantallas de recepción', function () {
-    $this->actingAs($this->admin)->get('/recepcion')->assertOk()->assertSee('Panel de administración');
-    $this->actingAs($this->recepcion)->get('/recepcion')->assertOk()->assertDontSee('Panel de administración');
+test('el menú del administrador nunca sale de su panel', function () {
+    $html = $this->actingAs($this->admin)->get('/admin')->assertOk()->assertDontSee('Recepción</div>', false)->getContent();
+    preg_match_all('/<a class="nav-item[^>]*href="([^"]+)"/s', $html, $enlaces);
+    expect($enlaces[1])->toHaveCount(14);
 
-    $rutas = collect(Route::getRoutes())->filter(fn ($r) => str_starts_with($r->uri(), 'recepcion'));
-    expect($rutas)->not->toBeEmpty();
-    foreach ($rutas as $ruta) {
-        expect($ruta->gatherMiddleware())->toContain('role:recepcionista,administrador');
+    foreach ($enlaces[1] as $enlace) {
+        expect(parse_url($enlace, PHP_URL_PATH))->toStartWith('/admin');
+        $this->get(strtok($enlace, '#'))->assertOk()
+            ->assertSee('Administración</div>', false)
+            ->assertSee('data-target="usuarios"', false);
     }
 });
 
-test('recepción no entra al panel ni gestiona usuarios', function () {
-    $this->actingAs($this->recepcion)->get('/admin')->assertForbidden();
-    $this->getJson('/usuarios')->assertForbidden();
-    $this->patchJson("/usuarios/{$this->admin->id_usuario}/estado", ['estado' => 'inactivo'])->assertForbidden();
+test('las páginas de recepción llevan al administrador a su panel', function (string $origen, string $destino) {
+    $this->actingAs($this->admin)->get($origen)->assertRedirect($destino);
+    $this->actingAs($this->recepcion)->get($origen)->assertOk()->assertDontSee('data-target', false);
+    $this->get(strtok($destino, '?#'))->assertForbidden();
+})->with([
+    ['/recepcion', '/admin'],
+    ['/recepcion/propietarios?estado=1', '/admin/propietarios?estado=1'],
+    ['/recepcion/mascotas?q=Rocky', '/admin?q=Rocky#mascotas'],
+    ['/recepcion/citas', '/admin/citas'],
+]);
+
+test('cada ruta de la clínica existe en recepción y en el panel, con su permiso y su método', function () {
+    $rutas = collect(Route::getRoutes());
+    $deRecepcion = $rutas->filter(fn ($r) => str_starts_with($r->uri(), 'recepcion'));
+    expect($deRecepcion)->not->toBeEmpty();
+    foreach ($deRecepcion as $ruta) {
+        expect($ruta->gatherMiddleware())->toContain('role:recepcionista,administrador', 'panel.admin');
+    }
+    foreach ($rutas->filter(fn ($r) => str_starts_with($r->uri(), 'admin')) as $ruta) {
+        expect($ruta->gatherMiddleware())->toContain('role:administrador');
+    }
+    foreach ($rutas as $ruta) {
+        [$clase, $metodo] = explode('@', $ruta->getActionName()) + [1 => '__invoke'];
+        if (str_starts_with($clase, 'App\\')) {
+            expect(method_exists($clase, $metodo))->toBeTrue("$clase@$metodo no existe");
+        }
+    }
+});
+
+test('no se elimina un propietario con mascotas', function () {
+    DB::table('propietario')->insert([['id_propietario' => 1, 'nombre' => 'Con mascota'], ['id_propietario' => 2, 'nombre' => 'Sin mascota']]);
+    DB::table('mascota')->insert(['id_propietario' => 1, 'nombre' => 'Rocky']);
+
+    $this->actingAs($this->admin)->deleteJson('/admin/propietarios/1')->assertConflict();
+    $this->deleteJson('/admin/propietarios/2')->assertOk();
+    expect(DB::table('propietario')->pluck('id_propietario')->all())->toBe([1]);
+});
+
+test('recepción no ve ni alcanza nada del administrador', function () {
+    $this->actingAs($this->recepcion);
+    foreach (['/recepcion', '/recepcion/propietarios', '/recepcion/citas'] as $pagina) {
+        $this->get($pagina)->assertOk()->assertSee('rol-recepcion')->assertDontSee('rol-admin')
+            ->assertDontSee('>Usuarios<', false)->assertDontSee('>Finanzas<', false)
+            ->assertDontSee('>Inventario<', false)->assertDontSee('>Configuración<', false);
+    }
+
+    $privadas = collect(Route::getRoutes())->filter(fn ($r) => preg_match('#^(admin|usuarios|api/usuarios)(/|$)#', $r->uri()));
+    expect($privadas->count())->toBeGreaterThan(50);
+    foreach ($privadas as $ruta) {
+        $url = '/'.preg_replace('/\{\w+\??\}/', '1', str_replace('{reporte}', 'consultas', $ruta->uri()));
+        $this->json($ruta->methods()[0], $url)->assertForbidden();
+    }
 });
 
 test('Inicio muestra cifras reales con la hora de la clínica', function () {
@@ -290,7 +383,7 @@ test('la configuración cambia el nombre y limita el horario de citas', function
     $this->postJson('/api/citas', ['fecha' => '2026-05-16'] + $cita)->assertUnprocessable(); // sábado
     $this->postJson('/api/citas', ['fecha' => '2026-05-16', 'tipo_cita' => 'Urgencia'] + $cita)->assertCreated();
 
-    $this->get('/recepcion')->assertSee('Patitas Felices');
+    $this->get('/admin')->assertSee('Patitas Felices');
     auth()->logout();
     $this->get('/login')->assertSee('Patitas Felices');
 });
@@ -365,4 +458,100 @@ test('las rutas de recepción de mascotas funcionan', function () {
     $this->getJson('/recepcion/mascotas/1')->assertOk();
     $this->get('/recepcion/mascotas/exportar/excel')->assertOk()->assertDownload();
     $this->get('/recepcion/mascotas/crear')->assertNotFound();
+});
+
+test('una receta solo está por vencer durante sus últimos tres días', function (?int $dias, string $estado) {
+    $controlador = new \App\Http\Controllers\Receta\RecetaController;
+    $fecha = $dias === null ? null : today()->addDays($dias)->toDateString();
+    expect((fn () => $this->calcularEstado($fecha))->call($controlador))->toBe($estado);
+})->with([[null, 'expirada'], [-1, 'expirada'], [0, 'por_vencer'], [3, 'por_vencer'], [4, 'activa'], [200, 'activa']]);
+
+function datosClinicos(): void
+{
+    DB::table('propietario')->insert(['id_propietario' => 1, 'nombre' => 'Ana']);
+    DB::table('mascota')->insert([
+        ['id_mascota' => 1, 'id_propietario' => 1, 'nombre' => 'Rocky'],
+        ['id_mascota' => 2, 'id_propietario' => 1, 'nombre' => 'Luna'],
+    ]);
+    DB::table('profesional')->insert([
+        ['rfc' => 'RFC1', 'nombre' => 'Dra. Prueba', 'activo' => 1],
+        ['rfc' => 'RFC2', 'nombre' => 'Dr. Inactivo', 'activo' => 0],
+    ]);
+}
+
+test('los errores de una cita llegan en el campo que los causa', function () {
+    datosClinicos();
+    $this->travelTo('2026-05-11 09:00:00'); // lunes
+    $this->actingAs($this->admin)->putJson('/admin/configuracion', [
+        'nombre' => 'Clínica', 'hora_apertura' => '09:00', 'hora_cierre' => '18:00', 'dias_trabajo' => [1, 2, 3, 4, 5],
+    ])->assertOk();
+    $cita = ['id_mascota' => 1, 'rfc_profesional' => 'RFC1', 'tipo_cita' => 'Consulta', 'fecha' => '2026-05-12', 'horario' => '10:00', 'estado' => 'Programada'];
+
+    $this->postJson('/admin/citas', ['horario' => '20:00'] + $cita)->assertOnlyJsonValidationErrors('horario');
+    $this->postJson('/admin/citas', ['fecha' => '2026-05-17'] + $cita)->assertOnlyJsonValidationErrors('fecha');
+    $this->postJson('/admin/citas', ['rfc_profesional' => 'RFC2'] + $cita)->assertOnlyJsonValidationErrors('rfc_profesional');
+    $id = $this->postJson('/admin/citas', $cita)->assertCreated()->json('data.id_cita');
+
+    // Una cancelada libera el hueco, y no vuelve si otra cita lo ocupa
+    $this->patchJson("/admin/citas/$id/estado", ['estado' => 'Cancelada'])->assertOk();
+    $this->postJson('/admin/citas', $cita)->assertCreated();
+    $this->patchJson("/admin/citas/$id/estado", ['estado' => 'Programada'])->assertJsonValidationErrors('horario');
+
+    $this->get('/admin/citas')->assertOk()->assertSee('"hora_apertura":"09:00"', false);
+});
+
+test('una receta conserva todos sus medicamentos e instrucciones', function () {
+    datosClinicos();
+    $medicamento = ['dosis' => '1', 'frecuencia' => 'Cada 8 h', 'duracion' => '3 días', 'instrucciones' => ''];
+    $receta = [
+        'mascota_id' => 1, 'medico_id' => 'RFC1', 'diagnostico' => 'Gastritis',
+        'fecha_emision' => now()->toDateString(), 'fecha_vencimiento' => now()->addWeek()->toDateString(),
+        'instrucciones' => 'Con alimento',
+        'medicamentos' => [['nombre' => 'A'] + $medicamento, ['nombre' => 'B'] + $medicamento],
+    ];
+    $this->actingAs($this->admin)->postJson('/api/recetas', ['medico_id' => 'RFC2'] + $receta)->assertJsonValidationErrors('medico_id');
+    $id = $this->postJson('/api/recetas', $receta)->assertCreated()->json('data.recetas.0.id_receta');
+
+    $this->getJson("/api/recetas/$id")->assertOk()
+        ->assertJsonCount(2, 'medicamentos')
+        ->assertJsonPath('instrucciones', 'Con alimento');
+});
+
+test('una mascota no se hospitaliza dos veces a la vez', function () {
+    datosClinicos();
+    $datos = ['id_mascota' => 1, 'fecha_ingreso' => now()->format('Y-m-d\TH:i'), 'estado' => 'Internado', 'observaciones' => 'x'];
+    $this->actingAs($this->admin)->postJson('/admin/hospitalizaciones', $datos)->assertOk();
+    $this->postJson('/admin/hospitalizaciones', $datos)->assertJsonValidationErrors('id_mascota');
+
+    $this->putJson('/admin/hospitalizaciones/1', ['estado' => 'Alta', 'nuevo_comentario' => 'Recuperada'])->assertOk();
+    expect(DB::table('hospitalizacion')->value('fecha_egreso'))->not->toBeNull();
+    $this->putJson('/admin/hospitalizaciones/99', ['estado' => 'Alta', 'nuevo_comentario' => 'x'])->assertNotFound();
+});
+
+test('los pagos cuadran con el total y ver el PDF no modifica nada', function () {
+    datosClinicos();
+    $honorario = ['id_mascota' => 1, 'fecha_ingreso' => now()->toDateString(), 'detalles' => [
+        ['concepto' => 'Consulta', 'cantidad' => 2, 'precio_unitario' => '100.10'],
+        ['concepto' => 'Vacuna', 'cantidad' => 1, 'precio_unitario' => '50'],
+    ]];
+    $id = $this->actingAs($this->admin)->postJson('/admin/honorarios', $honorario)->assertOk()->json('id_honorario');
+
+    $this->postJson("/admin/honorarios/$id/pago", ['monto' => 999, 'tipo_pago' => 'Efectivo'])->assertJsonValidationErrors('monto');
+    $this->postJson("/admin/honorarios/$id/pago", ['monto' => 220, 'tipo_pago' => 'Efectivo'])->assertOk()->assertJsonPath('data.nuevo_estado', 'Parcial');
+    $this->putJson("/admin/honorarios/$id", ['detalles' => [$honorario['detalles'][1]]] + $honorario)->assertJsonValidationErrors('detalles');
+
+    // Un registro antiguo cuyo subtotal no coincide con sus conceptos
+    DB::table('honorario')->update(['subtotal' => 2500]);
+    $antes = DB::table('honorario')->first();
+    $this->get("/admin/honorarios/$id/pdf")->assertOk();
+    $this->get("/admin/honorarios/$id")->assertOk();
+    expect(DB::table('honorario')->first())->toEqual($antes);
+});
+
+test('desmarcar «activo» desactiva al profesional', function () {
+    datosClinicos();
+    $this->actingAs($this->admin)->putJson('/admin/profesionales/RFC1', [
+        'nombre' => 'Dra. Prueba', 'correo' => 'dra@example.com', 'especialidades' => ['Cirugía'], 'turno' => 'Matutino',
+    ])->assertOk();
+    expect((bool) DB::table('profesional')->where('rfc', 'RFC1')->value('activo'))->toBeFalse();
 });

@@ -10,7 +10,6 @@ document.addEventListener('DOMContentLoaded', function() {
         mutations.forEach(function(mutation) {
             if (mutation.type === 'attributes' && mutation.attributeName === 'class') {
                 if (mutation.target.id === 'mod-mascotas' && mutation.target.classList.contains('active')) {
-                    console.log('Módulo de mascotas activado, inicializando...');
                     initModuloMascotas();
                 }
             }
@@ -256,19 +255,19 @@ function normalizarTextoFiltroMascota(valor) {
 
 function obtenerFilaMascotaHtml(mascota) {
         return `
-                <tr data-especie="${normalizarTextoFiltroMascota(mascota.especie)}" data-estado="${normalizarTextoFiltroMascota(mascota.estado)}" data-nombre="${normalizarTextoFiltroMascota(mascota.nombre)}">
+                <tr data-especie="${escaparHtml(normalizarTextoFiltroMascota(mascota.especie))}" data-estado="${escaparHtml(normalizarTextoFiltroMascota(mascota.estado))}" data-nombre="${escaparHtml(normalizarTextoFiltroMascota(mascota.nombre))}">
                     <td>
                         <div style="display: flex; align-items: center; gap: 0.75rem;">
                             <div class="pet-avatar">${mascota.avatar || '🐕'}</div>
                             <div>
-                                <div style="font-weight: 600;">${mascota.nombre ?? '-'}</div>
+                                <div style="font-weight: 600;">${escaparHtml(mascota.nombre ?? '-')}</div>
                                 <div style="font-size: 0.75rem; color: var(--gray-500);">ID: ${mascota.id_mascota ?? ''}</div>
                             </div>
                         </div>
                     </td>
-                    <td>${mascota.especie ?? '-'}</td>
-                    <td>${mascota.raza ?? '-'}</td>
-                    <td>${mascota.propietario ?? '-'}</td>
+                    <td>${escaparHtml(mascota.especie ?? '-')}</td>
+                    <td>${escaparHtml(mascota.raza ?? '-')}</td>
+                    <td>${escaparHtml(mascota.propietario ?? '-')}</td>
                     <td>${mascota.edad ?? '-'}</td>
                     <td>${mascota.ultima_visita ?? '-'}</td>
                     <td>
@@ -383,7 +382,7 @@ async function verMascota(id) {
         console.error('Error cargando detalle de mascota:', error);
         mostrarTextoDetalleMascota('ver-mascota-nombre', 'Error al cargar detalle');
         mostrarTextoDetalleMascota('ver-mascota-historial', 'No fue posible obtener la información de la mascota.');
-        alert('No se pudo cargar el detalle de la mascota.');
+        window.avisar('No se pudo cargar el detalle de la mascota.');
     }
 }
 
@@ -398,14 +397,11 @@ function editarMascotaDesdeDetalle() {
 
 // Funcionalidades específicas para módulo de mascotas
 function initModuloMascotas() {
-    console.log('Inicializando módulo de mascotas...');
     
     const btnNueva = document.getElementById('btn-nueva-mascota');
     if (btnNueva) {
-        btnNueva.addEventListener('click', abrirModalMascota);
-        console.log('Botón nueva mascota encontrado');
+        btnNueva.addEventListener('click', () => abrirModalMascota());
     } else {
-        console.log('Botón nueva mascota NO encontrado');
     }
     
     // Agregar funcionalidad de búsqueda
@@ -440,7 +436,7 @@ function initModuloMascotas() {
                 actualizarTablaMascotas(mascotas);
             } catch (error) {
                 console.error('Error filtrando mascotas:', error);
-                alert('No se pudieron filtrar las mascotas: ' + error.message);
+                window.avisar('No se pudieron filtrar las mascotas: ' + error.message);
             }
         };
 
@@ -528,14 +524,13 @@ function aplicarFiltros() {
     .then(actualizarTablaMascotas)
     .catch(error => {
         console.error('Error filtrando mascotas:', error);
-        alert('No se pudieron filtrar las mascotas: ' + error.message);
+        window.avisar('No se pudieron filtrar las mascotas: ' + error.message);
     });
 }
 
 // Función para cargar propietarios desde la API
 async function cargarPropietarios() {
     try {
-        console.log('Cargando propietarios...');
         // Intentar múltiples endpoints por compatibilidad con distintas rutas de la API.
         const endpoints = [
             '/api/propietarios'
@@ -546,11 +541,9 @@ async function cargarPropietarios() {
 
         for (const url of endpoints) {
             try {
-                console.log(`Intentando endpoint: ${url}`);
                 response = await fetch(url, { headers: { 'Accept': 'application/json' } });
                 if (response && response.ok) {
                     propietarios = await response.json();
-                    console.log(`Endpoint válido: ${url}`);
                     break;
                 }
             } catch (err) {
@@ -581,12 +574,10 @@ async function cargarPropietarios() {
             option.textContent = propietario.nombre ?? propietario.nombre_propietario ?? propietario.nombreCompleto ?? propietario.name ?? JSON.stringify(propietario);
             selectPropietario.appendChild(option);
         });
-        
-        console.log('Propietarios cargados:', propietarios.length);
         return propietarios;
     } catch (error) {
         console.error('Error cargando propietarios:', error);
-        alert('Error al cargar la lista de propietarios');
+        window.avisar('Error al cargar la lista de propietarios');
         return [];
     }
 }
@@ -606,37 +597,31 @@ function poblarEspeciesSelect() {
     }
 }
 
+// Siempre empieza en blanco: así un alta nunca hereda el identificador de la última edición
 async function abrirModalMascota() {
-    const modal = document.getElementById('modal-mascota');
-    if (modal) {
-        console.log('Abriendo modal de mascota...');
-        modal.style.display = 'flex';
+    const form = document.getElementById('form-mascota');
+    form.reset();
+    delete form.dataset.mascotaId;
+    window.erroresFormulario.limpiar(form);
+    limpiarErroresMascota();
+    poblarEspeciesSelect();
+    document.getElementById('modal-mascota-titulo').textContent = 'Nueva Mascota';
+    document.getElementById('mascota-estado').value = '1';
+    document.getElementById('btn-eliminar-mascota').style.display = 'none';
+    document.getElementById('modal-mascota').style.display = 'flex';
 
-        poblarEspeciesSelect();
+    await cargarPropietarios();
+}
 
-        // Cargar propietarios cuando se abre el modal
-        await cargarPropietarios();
-
-        // Restablecer el formulario si es nuevo
-        const titulo = document.getElementById('modal-mascota-titulo');
-        if (titulo && titulo.textContent === 'Nueva Mascota') {
-            const form = document.getElementById('form-mascota');
-            if (form) {
-                form.reset();
-                poblarEspeciesSelect();
-                delete form.dataset.mascotaId;
-                limpiarErroresMascota();
-                document.getElementById('mascota-estado').value = '1';
-            }
-        }
-
-        const btnEliminar = document.getElementById('btn-eliminar-mascota');
-        if (btnEliminar) {
-            btnEliminar.style.display = 'none';
-        }
-    } else {
-        console.error('Modal de mascota no encontrado');
-    }
+function cabecerasMascota(metodo = 'GET') {
+    return {
+        Accept: 'application/json',
+        'Content-Type': 'application/json',
+        'X-Requested-With': 'XMLHttpRequest',
+        'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || '',
+        // Algunos hostings bloquean PUT y DELETE: viajan como POST
+        ...(metodo === 'GET' ? {} : { 'X-HTTP-Method-Override': metodo }),
+    };
 }
 
 function cerrarModalMascota() {
@@ -648,211 +633,79 @@ function cerrarModalMascota() {
 
 async function guardarMascota() {
     const form = document.getElementById('form-mascota');
-    if (!form) {
-        console.error('Formulario de mascota no encontrado');
-        return;
-    }
-    
+    window.erroresFormulario.limpiar(form);
     if (!validarFormularioMascota()) {
-        alert('Revise los campos marcados antes de guardar.');
+        form.querySelector('.is-invalid')?.focus();
         return;
     }
 
-    const edadValor = document.getElementById('mascota-edad').value.trim();
-    const pesoValor = document.getElementById('mascota-peso').value.trim();
-
-    const mascotaData = {
-        nombre: document.getElementById('mascota-nombre').value.trim(),
-        especie: document.getElementById('mascota-especie').value,
-        raza: document.getElementById('mascota-raza').value.trim(),
-        edad: edadValor === '' ? null : parseInt(edadValor, 10),
-        peso: pesoValor === '' ? null : parseFloat(pesoValor),
-        sexo: document.getElementById('mascota-sexo').value,
-        estado: document.getElementById('mascota-estado').value,
-        id_propietario: parseInt(document.getElementById('mascota-propietario').value, 10),
+    const valor = (campo) => document.getElementById(`mascota-${campo}`).value.trim();
+    const numero = (campo) => (valor(campo) === '' ? null : Number(valor(campo)));
+    const datos = {
+        nombre: valor('nombre'),
+        especie: valor('especie'),
+        raza: valor('raza'),
+        edad: numero('edad'),
+        peso: numero('peso'),
+        sexo: valor('sexo'),
+        estado: valor('estado'),
+        id_propietario: numero('propietario'),
     };
-    
-    // Determinar si es creación o edición
-    const mascotaId = form.dataset.mascotaId;
-    const url = mascotaId ? `/api/mascotas/${mascotaId}` : '/api/mascotas';
-    const method = mascotaId ? 'PUT' : 'POST';
-    
+
+    const id = form.dataset.mascotaId;
+    const boton = document.querySelector('#modal-mascota [onclick="guardarMascota()"]');
+    if (boton) boton.disabled = true;
     try {
-        const response = await fetch(url, {
-            method: method,
-            headers: {
-                'Content-Type': 'application/json',
-                'Accept': 'application/json',
-                'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || ''
-            },
-            body: JSON.stringify(mascotaData)
-        });
-        
-        if (!response.ok) {
-            const contentType = response.headers.get('content-type') || '';
-            let errorMessage = 'Error al guardar la mascota';
-
-            if (contentType.includes('application/json')) {
-                const errorData = await response.json();
-                if (errorData.errors && typeof errorData.errors === 'object') {
-                    const mensajes = [];
-                    Object.values(errorData.errors).forEach((msgs) => {
-                        if (Array.isArray(msgs)) {
-                            mensajes.push(msgs[0]);
-                        }
-                    });
-                    errorMessage = mensajes.join('\n') || errorData.message || errorMessage;
-                } else {
-                    errorMessage = errorData.message || errorData.error || errorMessage;
-                }
-            } else {
-                const errorText = await response.text();
-                errorMessage = errorText.includes('<!DOCTYPE') || errorText.includes('<script>')
-                    ? 'El servidor devolvió una respuesta no válida. Revisa que no haya un dd() o un error 500 en el backend.'
-                    : (errorText || errorMessage);
-            }
-
-            throw new Error(errorMessage);
-        }
-
-        const contentType = response.headers.get('content-type') || '';
-        let result = null;
-
-        if (contentType.includes('application/json')) {
-            result = await response.json();
-        } else {
-            const responseText = await response.text();
-            throw new Error(
-                responseText.includes('<!DOCTYPE') || responseText.includes('<script>')
-                    ? 'El servidor devolvió una respuesta no válida. Revisa que no haya un dd() o un error 500 en el backend.'
-                    : (responseText || 'El servidor no devolvió JSON válido')
-            );
-        }
-        
-        // Cerrar modal y mostrar mensaje
-        cerrarModalMascota();
-        alert(mascotaId ? 'Mascota actualizada correctamente' : 'Mascota guardada correctamente');
-
-        // Si la función cargarDashboard() está disponible (estamos en el home), actualizar el dashboard sin recargar
-        if (typeof cargarDashboard === 'function') {
-            try { cargarDashboard(); } catch (e) { console.warn('cargarDashboard falló:', e); location.reload(); }
-        } else {
-            // Si no está disponible, recargamos para asegurar consistencia
-            location.reload();
-        }
-        
+        const json = await window.leerRespuesta(await fetch(id ? `/api/mascotas/${id}` : '/api/mascotas', {
+            method: 'POST',
+            headers: cabecerasMascota(id ? 'PUT' : 'POST'),
+            body: JSON.stringify(datos),
+        }));
+        window.recargarConAviso(json.message);
     } catch (error) {
-        console.error('Error:', error);
-        alert('Error al guardar la mascota: ' + error.message);
+        // En el formulario ese campo se llama distinto
+        if (error.errores?.id_propietario) error.errores.propietario_id = error.errores.id_propietario;
+        if (error.errores) delete error.errores.id_propietario;
+        window.mostrarErrorGuardar(form, error);
+        if (boton) boton.disabled = false;
     }
 }
 
 async function editarMascota(id) {
-    console.log('Editando mascota ID:', id);
-    
-    // Primero abrir el modal y cargar propietarios
     await abrirModalMascota();
-    const titulo = document.getElementById('modal-mascota-titulo');
-    if (titulo) titulo.textContent = 'Editar Mascota';
+    document.getElementById('modal-mascota-titulo').textContent = 'Editar Mascota';
 
-    const btnEliminar = document.getElementById('btn-eliminar-mascota');
-    if (btnEliminar) {
-        btnEliminar.style.display = 'inline-flex';
-    }
-    
-    // Aquí iría la lógica para cargar los datos de la mascota desde la API
     try {
-        const response = await fetch(`/api/mascotas/${id}`);
-        if (!response.ok) {
-            throw new Error('Error al cargar datos de la mascota');
-        }
-        
-        const mascota = await response.json();
-        
-        // Llenar el formulario con los datos de la mascota
-        document.getElementById('mascota-nombre').value = mascota.nombre || '';
-        document.getElementById('mascota-especie').value = String(mascota.especie || '').toLowerCase();
-        document.getElementById('mascota-raza').value = mascota.raza || '';
-        document.getElementById('mascota-propietario').value = mascota.id_propietario || '';
-        document.getElementById('mascota-edad').value = mascota.edad ?? '';
-        document.getElementById('mascota-peso').value = mascota.peso ?? '';
-        document.getElementById('mascota-sexo').value = normalizarSexoMascota(mascota.sexo);
-        const estadoNorm = normalizarEstadoMascota(mascota.estado);
-        document.getElementById('mascota-estado').value = estadoNorm === 'inactivo' ? '0' : '1';
-        limpiarErroresMascota();
-        
-        // Llenar historial médico si existe el campo
-        const historialInput = document.getElementById('mascota-historial');
-        if (historialInput) {
-            historialInput.value = mascota.historial_medico || '';
-        }
-        
-        // Guardar el ID de la mascota para la actualización
+        const mascota = await window.leerRespuesta(await fetch(`/api/mascotas/${id}`, { headers: cabecerasMascota() }));
+        const poner = (campo, valor) => { document.getElementById(`mascota-${campo}`).value = valor ?? ''; };
+        poner('nombre', mascota.nombre);
+        poner('especie', String(mascota.especie || '').toLowerCase());
+        poner('raza', mascota.raza);
+        poner('propietario', mascota.id_propietario);
+        poner('edad', mascota.edad);
+        poner('peso', mascota.peso);
+        poner('sexo', normalizarSexoMascota(mascota.sexo));
+        poner('estado', normalizarEstadoMascota(mascota.estado) === 'inactivo' ? '0' : '1');
         document.getElementById('form-mascota').dataset.mascotaId = id;
-        
+        document.getElementById('btn-eliminar-mascota').style.display = 'inline-flex';
     } catch (error) {
-        console.error('Error cargando mascota:', error);
-        
-        // Como fallback, cargar datos de ejemplo basados en la tabla
-        const button = document.querySelector(`button[onclick="editarMascota(${id})"]`);
-        if (button) {
-            const fila = button.closest('tr');
-            if (fila) {
-                const celdas = fila.cells;
-                document.getElementById('mascota-nombre').value = celdas[0].querySelector('div > div:first-child').textContent || '';
-                document.getElementById('mascota-especie').value = celdas[1].textContent || '';
-                document.getElementById('mascota-raza').value = celdas[2].textContent || '';
-                document.getElementById('mascota-edad').value = celdas[4].textContent || '';
-            }
-        }
-        
-        alert('Error al cargar los datos de la mascota. Se han cargado datos de ejemplo.');
+        cerrarModalMascota();
+        window.avisar(error.message, 'error');
     }
 }
 
 async function eliminarMascota(id) {
-    if (!id) {
-        alert('No se pudo identificar la mascota a eliminar');
-        return;
-    }
-
-    const confirmado = confirm('¿Está seguro de eliminar esta mascota? Esta acción no se puede deshacer.');
-    if (!confirmado) {
+    if (!id || !await window.confirmar('¿Eliminar esta mascota? No se puede deshacer.', { accion: 'Eliminar', peligro: true })) {
         return;
     }
 
     try {
-        const response = await fetch(`/api/mascotas/${id}`, {
-            method: 'DELETE',
-            headers: {
-                'Accept': 'application/json',
-                'X-Requested-With': 'XMLHttpRequest',
-                'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || ''
-            }
-        });
-
-        const contentType = response.headers.get('content-type') || '';
-        const data = contentType.includes('application/json') ? await response.json() : null;
-
-        if (!response.ok) {
-            throw new Error(data?.message || 'No se pudo eliminar la mascota');
-        }
-
-        cerrarModalMascota();
-        alert(data?.message || 'Mascota eliminada correctamente');
-
-        if (typeof cargarDashboard === 'function') {
-            try {
-                cargarDashboard();
-            } catch (error) {
-                console.warn('cargarDashboard falló:', error);
-                location.reload();
-            }
-        } else {
-            location.reload();
-        }
+        const json = await window.leerRespuesta(await fetch(`/api/mascotas/${id}`, {
+            method: 'POST',
+            headers: cabecerasMascota('DELETE'),
+        }));
+        window.recargarConAviso(json.message);
     } catch (error) {
-        console.error('Error eliminando mascota:', error);
-        alert('Error al eliminar la mascota: ' + error.message);
+        window.avisar(error.message, 'error');
     }
 }

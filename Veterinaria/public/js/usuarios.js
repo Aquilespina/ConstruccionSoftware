@@ -59,7 +59,7 @@ class UserManager {
                     <td><span class="status-badge ${activo ? 'status-active' : 'status-inactive'}">${activo ? 'Activo' : 'Inactivo'}</span></td>
                     <td>
                         <button type="button" class="btn-outline" data-accion="editar" data-id="${id}">Editar</button>
-                        <button type="button" class="${activo ? 'btn-secondary' : 'btn-outline'}" data-accion="estado" data-id="${id}">${activo ? 'Desactivar' : 'Activar'}</button>
+                        <button type="button" class="${activo ? 'btn-danger' : 'btn-outline'}" data-accion="estado" data-id="${id}">${activo ? 'Desactivar' : 'Activar'}</button>
                     </td>
                 </tr>`;
         }).join('');
@@ -94,6 +94,7 @@ class UserManager {
 
     cerrarFormulario() {
         this.form.reset();
+        window.erroresFormulario.limpiar(this.form);
         this.editandoId = null;
         document.getElementById('userFormContainer').style.display = 'none';
     }
@@ -110,7 +111,7 @@ class UserManager {
             this.mostrarMensaje(json.message, 'success');
             await this.cargar();
         } catch (error) {
-            this.mostrarMensaje(error.message, 'error');
+            window.mostrarErrorGuardar(this.form, error);
         } finally {
             boton.disabled = false;
         }
@@ -118,7 +119,7 @@ class UserManager {
 
     async cambiarEstado(usuario, boton) {
         const estado = usuario.estado === 'activo' ? 'inactivo' : 'activo';
-        if (estado === 'inactivo' && !confirm(`¿Desactivar a ${usuario.nombre_usuario}? No podrá iniciar sesión hasta que lo actives de nuevo.`)) {
+        if (estado === 'inactivo' && !await window.confirmar(`¿Desactivar a ${usuario.nombre_usuario}? No podrá iniciar sesión hasta que lo actives de nuevo.`, { accion: 'Desactivar', peligro: true })) {
             return;
         }
 

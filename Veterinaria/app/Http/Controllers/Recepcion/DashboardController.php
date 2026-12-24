@@ -20,9 +20,9 @@ class DashboardController extends Controller
         $propietarioNameSql = $this->propietarioNameSql($propietarioTable);
 
         // Conteos
-        $citasHoy = Cita::whereDate('fecha', $hoy)->count();
+        $citasHoy = Cita::whereDate('fecha', $hoy)->where('estado', '!=', 'Cancelada')->count();
         // Consultas pendientes: citas con fecha estrictamente posterior al día de hoy
-        $consultasPendientes = Cita::whereDate('fecha', '>', $hoy->toDateString())->count();
+        $consultasPendientes = Cita::whereDate('fecha', '>', $hoy->toDateString())->where('estado', 'Programada')->count();
 
         // Pacientes nuevos del mes: mascotas cuya primera cita registrada cae en el mes actual
         $primerRegistroPacientes = Cita::query()
@@ -35,11 +35,8 @@ class DashboardController extends Controller
             ->whereDate('primera_fecha', '<=', $hoy)
             ->count();
 
-        // Hospitalizaciones pendientes/por venir: registros con fecha_ingreso estrictamente posterior al día de hoy
-        // (si se desea contar hospitalizaciones activas, cambiar la condición a whereIn('estado', [...]))
-        $hospitalizaciones = DB::table('hospitalizacion')
-            ->whereDate('fecha_ingreso', '>', $hoy->toDateString())
-            ->count();
+        // Pacientes ingresados en este momento
+        $hospitalizaciones = DB::table('hospitalizacion')->whereIn('estado', ['Internado', 'Tratamiento'])->count();
 
         $citasBase = DB::table('cita as c')
             ->join('mascota as m', 'c.id_mascota', '=', 'm.id_mascota')
@@ -78,7 +75,6 @@ class DashboardController extends Controller
             ]);
 
         // Flujo clínico diario: todas las citas de hoy ordenadas por hora
-        $flujoDebug = null;
         try {
             $flujoDiario = DB::table('cita as c')
                 ->leftJoin('mascota as m', 'c.id_mascota', '=', 'm.id_mascota')
@@ -100,7 +96,7 @@ class DashboardController extends Controller
                 ->values();
         } catch (\Throwable $e) {
             $flujoDiario = collect();
-            $flujoDebug = $e->getMessage();
+            report($e);
         }
 
         return response()->json([
@@ -111,12 +107,6 @@ class DashboardController extends Controller
             'proximas_citas' => $proximasCitas,
             'pacientes_espera' => $pacientesEspera,
             'flujo_diario' => $flujoDiario,
-            '_debug' => [
-                'propietario_table' => $propietarioTable,
-                'time_column'       => $timeColumn,
-                'hoy'               => $hoy->toDateString(),
-                'flujo_error'       => $flujoDebug,
-            ],
         ])->withHeaders([
             'Cache-Control' => 'no-store, no-cache, must-revalidate, max-age=0',
             'Pragma'        => 'no-cache',

@@ -169,7 +169,7 @@ function abrirModalPropietario() {
     // Establecer fecha actual por defecto
     const fechaInput = document.getElementById('propietario-fecha');
     if (fechaInput) {
-      fechaInput.value = new Date().toISOString().split('T')[0];
+      fechaInput.value = new Date().toLocaleDateString('en-CA');
     }
 
         const estadoInput = document.getElementById('propietario-estado');
@@ -201,88 +201,34 @@ function cerrarModalPropietario() {
 }
 async function guardarPropietario() {
     const form = document.getElementById('form-propietario');
-    if (!form) {
-        console.error('Formulario de propietario no encontrado');
-        return;
-    }
-    
+    window.erroresFormulario.limpiar(form);
     if (!validarFormularioPropietario()) {
-        alert('Revise los campos marcados antes de guardar.');
+        form.querySelector('.is-invalid')?.focus();
         return;
     }
 
-    const url = form.getAttribute('action');
-    const formData = new FormData(form);
-
+    const boton = document.querySelector('#modal-propietario [onclick="guardarPropietario()"]');
+    if (boton) boton.disabled = true;
     try {
-        const response = await fetch(url, {
-            credentials: 'include',
+        const data = await window.leerRespuesta(await fetch(form.getAttribute('action'), {
             method: 'POST',
-            headers: {
-                'X-Requested-With': 'XMLHttpRequest',
-                'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').getAttribute('content'),
-                'Accept': 'application/json'
-            },
-            body: formData
-        });
-
-        // Verificar si la respuesta es JSON
-        const contentType = response.headers.get('content-type');
-        if (!response.ok) {
-            let errorMessage = `Error ${response.status}: ${response.statusText}`;
-            
-            // Intentar obtener más detalles del error
-            try {
-                if (contentType && contentType.includes('application/json')) {
-                    const errorData = await response.json();
-
-    if (errorData.errors) {
-
-        let mensajes = [];
-
-        Object.values(errorData.errors).forEach(error => {
-            mensajes.push(error[0]);
-        });
-
-        errorMessage = mensajes.join('\n');
-
-    } else {
-
-        errorMessage = errorData.message || errorMessage;
-
-    }
-}
-            } catch (parseError) {
-                console.error('Error parseando respuesta:', parseError);
-            }
-            
-            throw new Error(errorMessage);
-        }
-
-        // Verificar que la respuesta sea JSON
-        if (!contentType || !contentType.includes('application/json')) {
-            const textResponse = await response.text();
-            console.warn('Respuesta no JSON recibida:', textResponse.substring(0, 200));
-            throw new Error('El servidor respondió con un formato inesperado');
-        }
-
-        const data = await response.json();
-        
-        cerrarModalPropietario();
-        const msg = (data && data.message) ? data.message : 'Propietario guardado correctamente';
-        alert(msg);
-        
-        // Recargar la página para mostrar los cambios
-        setTimeout(() => {
-            location.reload();
-        }, 1000);
-        
-    } catch (err) {
-        console.error('Error completo:', err);
-        alert('Error al guardar el propietario: ' + err.message);
+            headers: cabecerasPropietario(),
+            body: new FormData(form),
+        }));
+        window.recargarConAviso(data.message);
+    } catch (error) {
+        window.mostrarErrorGuardar(form, error);
+        if (boton) boton.disabled = false;
     }
 }
 
+function cabecerasPropietario() {
+    return {
+        'X-Requested-With': 'XMLHttpRequest',
+        'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').getAttribute('content'),
+        Accept: 'application/json',
+    };
+}
 
 function verPropietario(id) {
 
@@ -327,9 +273,9 @@ function verPropietario(id) {
 
                 mascotasHtml += `
                     <tr>
-                        <td>${mascota.nombre ?? 'N/A'}</td>
-                        <td>${mascota.especie ?? 'N/A'}</td>
-                        <td>${mascota.citas ? mascota.citas.length : 0}</td>
+                        <td>${escaparHtml(mascota.nombre ?? 'N/A')}</td>
+                        <td>${escaparHtml(mascota.especie ?? 'N/A')}</td>
+                        <td>${Number(mascota.total_citas ?? 0)}</td>
                     </tr>
                 `;
             });
@@ -355,7 +301,7 @@ function verPropietario(id) {
     })
     .catch(error => {
 
-        alert(
+        window.avisar(
             'Error al cargar los datos del propietario: '
             + error.message
         );
@@ -412,7 +358,7 @@ if (propietario.fecha_registro) {
         const fecha = new Date(propietario.fecha_registro);
 
         if ('value' in fechaInput) {
-            fechaInput.value = fecha.toISOString().split('T')[0];
+            fechaInput.value = fecha.toLocaleDateString('en-CA');
         } else {
             fechaInput.textContent = fecha.toLocaleDateString('es-MX');
         }
@@ -444,50 +390,24 @@ if (propietario.fecha_registro) {
       modal.style.display = 'none';
     }
     
-    alert('Error al cargar los datos del propietario: ' + error.message);
+    window.avisar('Error al cargar los datos del propietario: ' + error.message);
   });
 }
 
 async function eliminarPropietario(id) {
-    if (!id) {
-        alert('No se pudo identificar el propietario a eliminar');
-        return;
-    }
-
-    const confirmado = confirm('¿Está seguro de eliminar este propietario?');
-    if (!confirmado) {
+    if (!id || !await window.confirmar('¿Eliminar este propietario? No se puede deshacer.', { accion: 'Eliminar', peligro: true })) {
         return;
     }
 
     try {
-        const response = await fetch(`/recepcion/propietarios/${id}`, {
-            credentials: 'include',
-            method: 'DELETE',
-            headers: {
-                'X-Requested-With': 'XMLHttpRequest',
-                'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').getAttribute('content'),
-                'Accept': 'application/json'
-            }
-        });
-
-        const contentType = response.headers.get('content-type') || '';
-        const payload = contentType.includes('application/json') ? await response.json() : null;
-
-        if (!response.ok) {
-            throw new Error(payload?.message || 'Error al eliminar');
-        }
-
-        cerrarModalPropietario();
-        alert(payload?.message || 'Propietario eliminado correctamente');
-
-        if (typeof buscarPropietarios === 'function') {
-            await buscarPropietarios();
-        } else {
-            location.reload();
-        }
+        const data = await window.leerRespuesta(await fetch(`/recepcion/propietarios/${id}`, {
+            method: 'POST',
+            headers: cabecerasPropietario(),
+            body: new URLSearchParams({ _method: 'DELETE' }),
+        }));
+        window.recargarConAviso(data.message);
     } catch (error) {
-        console.error('Error:', error);
-        alert('Error al eliminar el propietario: ' + error.message);
+        window.avisar(error.message, 'error');
     }
 }
 
@@ -566,7 +486,7 @@ tbody.innerHTML += `
             </div>
             <div>
                 <div style="font-weight: 600;">
-                    ${propietario.nombre ?? 'N/A'}
+                    ${escaparHtml(propietario.nombre ?? 'N/A')}
                 </div>
                 <div style="font-size: 12px; color: #64748b;">
                     ID: PRO${String(propietario.id_propietario).padStart(3, '0')}
@@ -575,11 +495,11 @@ tbody.innerHTML += `
         </div>
     </td>
 
-    <td>${propietario.telefono ?? 'N/A'}</td>
+    <td>${escaparHtml(propietario.telefono ?? 'N/A')}</td>
 
-    <td>${propietario.correo_electronico ?? 'N/A'}</td>
+    <td>${escaparHtml(propietario.correo_electronico ?? 'N/A')}</td>
 
-    <td>${propietario.direccion ?? 'N/A'}</td>
+    <td>${escaparHtml(propietario.direccion ?? 'N/A')}</td>
 
     <td>
         <span>

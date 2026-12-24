@@ -103,17 +103,17 @@
             ] || '🐾';
 
             const chips = [
-                mascota.especie  ? `<span class="h-chip">${mascota.especie}</span>` : '',
-                mascota.raza     ? `<span class="h-chip">${mascota.raza}</span>` : '',
-                mascota.propietario ? `<span class="h-chip">👤 ${mascota.propietario}</span>` : '',
+                mascota.especie  ? `<span class="h-chip">${window.escaparHtml(mascota.especie)}</span>` : '',
+                mascota.raza     ? `<span class="h-chip">${window.escaparHtml(mascota.raza)}</span>` : '',
+                mascota.propietario ? `<span class="h-chip">👤 ${window.escaparHtml(mascota.propietario)}</span>` : '',
                 `<span class="h-chip">${timeline.length} registro${timeline.length !== 1 ? 's' : ''}</span>`,
-                mascota.alergias ? `<span class="h-chip h-chip-alerta">⚠️ ${mascota.alergias}</span>` : '',
+                mascota.alergias ? `<span class="h-chip h-chip-alerta">⚠️ ${window.escaparHtml(mascota.alergias)}</span>` : '',
             ].filter(Boolean).join('');
 
             ficha.innerHTML = `
                 <div class="h-ficha-avatar">${emoji}</div>
                 <div class="h-ficha-datos">
-                    <p class="h-ficha-nombre">${mascota.nombre}</p>
+                    <p class="h-ficha-nombre">${window.escaparHtml(mascota.nombre)}</p>
                     <p class="h-ficha-sub">Historial médico completo</p>
                     <div class="h-ficha-chips">${chips}</div>
                 </div>`;
@@ -134,7 +134,7 @@
         } catch (e) {
             ficha.style.display = 'none';
             scroll.innerHTML = `<div class="h-vacio" style="color:#ef4444;">
-                No se pudo cargar el historial: ${e.message}
+                No se pudo cargar el historial: ${window.escaparHtml(e.message)}
             </div>`;
         }
     }
@@ -144,42 +144,42 @@
         const tipoKey   = { urgencia: 'urgencia', 'cirugía': 'cirugia', cirugia: 'cirugia',
                             'estética': 'estetica', estetica: 'estetica' }[
                            (c.tipo_cita || '').toLowerCase()] || 'consulta';
-        const servicio  = c.tipo_servicio ? ` · ${c.tipo_servicio}` : '';
+        const servicio  = c.tipo_servicio ? ` · ${window.escaparHtml(c.tipo_servicio)}` : '';
 
         const pesoHtml = c.peso_mascota
-            ? `<span class="h-peso">⚖️ ${c.peso_mascota} kg registrado</span>` : '';
+            ? `<span class="h-peso">⚖️ ${window.escaparHtml(c.peso_mascota)} kg registrado</span>` : '';
 
         const diagHtml = c.diagnostico
             ? `<div class="h-campo">
                  <label>Diagnóstico</label>
-                 <p>${c.diagnostico}</p>
+                 <p>${window.escaparHtml(c.diagnostico)}</p>
                </div>` : '';
 
         const obsHtml = c.observaciones
             ? `<div class="h-campo">
                  <label>Observaciones</label>
-                 <p>${c.observaciones}</p>
+                 <p>${window.escaparHtml(c.observaciones)}</p>
                </div>` : '';
 
         const recetasHtml = (c.recetas && c.recetas.length)
             ? `<p class="h-recetas-titulo">💊 Tratamiento recetado</p>
                ${c.recetas.map((r) => `
                  <div class="h-receta">
-                   <span class="h-receta-med">${r.medicamento || '—'}</span>
-                   ${r.dosis ? `<span class="h-receta-dosis">· ${r.dosis}</span>` : ''}
-                   ${r.indicaciones ? `<p class="h-receta-ind">${r.indicaciones}</p>` : ''}
+                   <span class="h-receta-med">${window.escaparHtml(r.medicamento || '—')}</span>
+                   ${r.dosis ? `<span class="h-receta-dosis">· ${window.escaparHtml(r.dosis)}</span>` : ''}
+                   ${r.indicaciones ? `<p class="h-receta-ind">${window.escaparHtml(r.indicaciones)}</p>` : ''}
                  </div>`).join('')}`
             : `<p class="h-sin-recetas">Sin medicamentos recetados</p>`;
 
         return `
             <div class="h-card">
                 <div class="h-card-top">
-                    <span class="h-card-fecha">📅 ${fmt(c.fecha)}${c.hora ? ` · ${c.hora}` : ''}</span>
-                    <span class="h-badge h-badge-${tipoKey}">${c.tipo_cita || 'Consulta'}${servicio}</span>
-                    <span class="h-badge h-badge-${estadoKey}">${c.estado || ''}</span>
+                    <span class="h-card-fecha">📅 ${fmt(c.fecha)}${c.hora ? ` · ${window.escaparHtml(c.hora)}` : ''}</span>
+                    <span class="h-badge h-badge-${tipoKey}">${window.escaparHtml(c.tipo_cita || 'Consulta')}${servicio}</span>
+                    <span class="h-badge h-badge-${estadoKey}">${window.escaparHtml(c.estado || '')}</span>
                 </div>
                 <div class="h-card-body">
-                    <p class="h-profesional">🩺 Dr/a. ${c.profesional}</p>
+                    <p class="h-profesional">🩺 Dr/a. ${window.escaparHtml(c.profesional)}</p>
                     ${pesoHtml}${diagHtml}${obsHtml}${recetasHtml}
                 </div>
             </div>`;
@@ -195,14 +195,14 @@
             <div class="h-card">
                 <div class="h-card-top">
                     <span class="h-card-fecha">🏥 Hospitalización · Ingreso: ${fmt(h.fecha_ingreso)}</span>
-                    <span class="h-badge h-badge-${estadoBadge}">${h.estado || 'Internado'}</span>
+                    <span class="h-badge h-badge-${estadoBadge}">${window.escaparHtml(h.estado || 'Internado')}</span>
                 </div>
                 <div class="h-card-body">
                     <p class="h-profesional">📅 ${egresoTxt}</p>
                     ${h.observaciones
                         ? `<div class="h-campo">
                              <label>Observaciones</label>
-                             <p>${h.observaciones}</p>
+                             <p>${window.escaparHtml(h.observaciones)}</p>
                            </div>`
                         : ''}
                 </div>

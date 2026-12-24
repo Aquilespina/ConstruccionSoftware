@@ -119,5 +119,5 @@
 @endsection
 
 @push('scripts')
-<script src="{{ asset('js/recepcion/expedientes.js') }}"></script>
+<script src="{{ asset('js/recepcion/expedientes.js') }}?v={{ filemtime(public_path('js/recepcion/expedientes.js')) }}"></script>
 @endpush

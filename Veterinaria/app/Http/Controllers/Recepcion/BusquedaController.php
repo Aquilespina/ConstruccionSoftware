@@ -63,7 +63,7 @@ class BusquedaController extends Controller
                     'items'  => $items->map(fn($m) => [
                         'titulo'    => $m->nombre . ' · ' . ucfirst($m->especie ?? '') . ($m->raza ? ' (' . $m->raza . ')' : ''),
                         'subtitulo' => 'Propietario: ' . $m->propietario,
-                        'url'       => route('mascotas.index'),
+                        'url'       => route('mascotas.index', ['q' => $m->nombre]),
                     ])->values(),
                 ];
             }

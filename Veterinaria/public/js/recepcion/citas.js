@@ -30,26 +30,8 @@
         };
     }
 
-    async function respuestaJson(response) {
-        const contentType = response.headers.get('content-type') || '';
-        if (!response.ok) {
-            if (contentType.includes('application/json')) {
-                const err = await response.json();
-                if (err.errors) {
-                    const msgs = Object.values(err.errors).flat();
-                    const error = new Error(msgs.join('\n') || err.message);
-                    error.validationErrors = err.errors;
-                    throw error;
-                }
-                throw new Error(err.message || `Error ${response.status}`);
-            }
-            throw new Error(`Error ${response.status}: ${response.statusText}`);
-        }
-        if (!contentType.includes('application/json')) {
-            throw new Error('Respuesta no válida del servidor.');
-        }
-        return response.json();
-    }
+    const respuestaJson = window.leerRespuesta;
+    const e = window.escaparHtml;
 
     function mostrarErrorCampo(fieldId, mensaje) {
         if (typeof FormValidation !== 'undefined') {
@@ -64,11 +46,8 @@
     }
 
     function limpiarErroresCita() {
-        [
-            'cita-mascota', 'cita-medico', 'cita-fecha', 'cita-horario',
-            'cita-tipo_cita', 'cita-estado', 'cita-tipo_servicio',
-            'cita-tarifa', 'cita-peso',
-        ].forEach(limpiarErrorCampo);
+        window.erroresFormulario.limpiar(document.getElementById('form-cita'));
+        document.getElementById('cita-usar-urgencia').hidden = true;
     }
 
     function horaActualHHMM() {
@@ -82,83 +61,50 @@
         return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
     }
 
-    function validarFormularioCita() {
-        const form = document.getElementById('form-cita');
-        let valido = true;
+    const HORARIO = config.horario || {};
+    const DIAS_LARGOS = ['lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado', 'domingo'];
+    const diasAtencion = String(HORARIO.dias_trabajo || '').split(',').filter(Boolean).map(Number);
+    let momentoOriginal = null;
 
-        const campos = [
-            { id: 'cita-mascota', msg: 'Seleccione una mascota.' },
-            { id: 'cita-medico', msg: 'Seleccione un profesional.' },
-            { id: 'cita-fecha', msg: 'La fecha es obligatoria.' },
-            { id: 'cita-horario', msg: 'La hora es obligatoria.' },
-            { id: 'cita-tipo_cita', msg: 'Seleccione el tipo de cita.' },
-            { id: 'cita-estado', msg: 'Seleccione el estado.' },
-        ];
-
-        campos.forEach(({ id, msg }) => {
-            const el = document.getElementById(id);
-            if (!el || !el.value.trim()) {
-                mostrarErrorCampo(id, msg);
-                valido = false;
-            } else {
-                limpiarErrorCampo(id);
-            }
-        });
-
-        const fechaInput = document.getElementById('cita-fecha');
-        const horarioInput = document.getElementById('cita-horario');
-        const citaId = document.getElementById('cita-id')?.value;
-        const hoy = todayString();
-
-        if (fechaInput?.value && !citaId) {
-            if (fechaInput.value < hoy) {
-                mostrarErrorCampo('cita-fecha', 'No puede programar citas en fechas pasadas.');
-                valido = false;
-            } else if (fechaInput.value === hoy && horarioInput?.value) {
-                if (horarioInput.value <= horaActualHHMM()) {
-                    mostrarErrorCampo('cita-horario', 'La hora debe ser posterior a la hora actual.');
-                    valido = false;
-                }
-            }
-        }
-
-        const tarifaInput = document.getElementById('cita-tarifa');
-        if (tarifaInput?.value !== '' && tarifaInput?.value !== null) {
-            if (parseFloat(tarifaInput.value) < 0) {
-                mostrarErrorCampo('cita-tarifa', 'La tarifa no puede ser negativa.');
-                valido = false;
-            } else {
-                limpiarErrorCampo('cita-tarifa');
-            }
-        }
-
-        const pesoInput = document.getElementById('cita-peso');
-        if (pesoInput?.value !== '' && pesoInput?.value !== null) {
-            if (parseFloat(pesoInput.value) < 0) {
-                mostrarErrorCampo('cita-peso', 'El peso no puede ser negativo.');
-                valido = false;
-            } else {
-                limpiarErrorCampo('cita-peso');
-            }
-        }
-
-        return valido && (form ? form.checkValidity() : false);
+    function textoHorario() {
+        const partes = [];
+        if (HORARIO.hora_apertura && HORARIO.hora_cierre) partes.push(`de ${HORARIO.hora_apertura} a ${HORARIO.hora_cierre}`);
+        if (diasAtencion.length && diasAtencion.length < 7) partes.push(diasAtencion.map((d) => DIAS_LARGOS[d - 1]).join(', '));
+        return partes.length ? `Horario de atención: ${partes.join(' · ')}.` : '';
     }
 
-    function actualizarMinHorario() {
-        const fechaInput = document.getElementById('cita-fecha');
-        const horarioInput = document.getElementById('cita-horario');
-        const citaId = document.getElementById('cita-id')?.value;
-        if (!fechaInput || !horarioInput || citaId) return;
+    // Las mismas reglas que comprueba el servidor: devuelve { campo: mensaje }
+    function revisarMomento() {
+        const valor = (id) => document.getElementById(id).value;
+        const [fecha, hora, tipo, estado] = ['cita-fecha', 'cita-horario', 'cita-tipo_cita', 'cita-estado'].map(valor);
+        const errores = {};
+        if (tipo === 'Urgencia' || estado === 'Cancelada') return errores;
+        // Corregir otros datos de una cita ya agendada no obliga a moverla
+        if (momentoOriginal === `${fecha} ${hora}`) return errores;
 
-        if (fechaInput.value === todayString()) {
-            const now = new Date();
-            const hh = String(now.getHours()).padStart(2, '0');
-            const mm = String(now.getMinutes()).padStart(2, '0');
-            horarioInput.min = `${hh}:${mm}`;
-        } else {
-            horarioInput.removeAttribute('min');
+        if (fecha && diasAtencion.length) {
+            const [a, m, d] = fecha.split('-').map(Number);
+            const dia = new Date(a, m - 1, d).getDay() || 7;
+            if (!diasAtencion.includes(dia)) errores.fecha = `La clínica no atiende los ${DIAS_LARGOS[dia - 1].replace(/([^s])$/, '$1s')}.`;
         }
+        if (hora && HORARIO.hora_apertura && HORARIO.hora_cierre
+            && (hora < HORARIO.hora_apertura || hora >= HORARIO.hora_cierre)) {
+            errores.horario = `Fuera de horario: la clínica atiende de ${HORARIO.hora_apertura} a ${HORARIO.hora_cierre}.`;
+        } else if (hora && fecha === todayString() && estado === 'Programada' && hora <= horaActualHHMM()) {
+            errores.horario = 'Esa hora ya pasó: elige una posterior.';
+        }
+        return errores;
+    }
+
+    // Avisa mientras se elige fecha, hora o tipo, sin esperar a guardar
+    function actualizarAvisoMomento() {
+        const errores = revisarMomento();
+        [['fecha', 'cita-fecha'], ['horario', 'cita-horario']].forEach(([campo, id]) => {
+            if (errores[campo]) mostrarErrorCampo(id, errores[campo]);
+            else limpiarErrorCampo(id);
+        });
+        document.getElementById('cita-usar-urgencia').hidden = !Object.keys(errores).length;
+        return errores;
     }
 
     function initModuloCitas() {
@@ -198,8 +144,19 @@
             const hoy = todayString();
             if (!fechaInput.value) fechaInput.value = hoy;
             fechaInput.min = hoy;
-            fechaInput.addEventListener('change', actualizarMinHorario);
         }
+
+        document.getElementById('cita-horario-ayuda').textContent = textoHorario();
+        ['cita-fecha', 'cita-horario', 'cita-tipo_cita', 'cita-estado'].forEach((id) => {
+            document.getElementById(id).addEventListener('change', actualizarAvisoMomento);
+        });
+        document.getElementById('cita-usar-urgencia').addEventListener('click', () => {
+            const tipo = document.getElementById('cita-tipo_cita');
+            tipo.value = 'Urgencia';
+            limpiarErrorCampo('cita-tipo_cita');
+            actualizarAvisoMomento();
+            tipo.focus();
+        });
 
         // Validación inline en tiempo real para tarifa y peso
         document.getElementById('cita-tarifa')?.addEventListener('input', function () {
@@ -281,7 +238,7 @@
             fechaInput.min = hoy;
         }
 
-        actualizarMinHorario();
+        momentoOriginal = null;
         document.getElementById('cita-estado').value = 'Programada';
         document.getElementById('btn-eliminar-cita').style.display = 'none';
 
@@ -301,46 +258,33 @@
         const form = document.getElementById('form-cita');
         if (!form) return;
 
-        if (!validarFormularioCita()) {
-            showNotification('Revise los campos marcados antes de guardar.', 'error');
+        const fueraDeAgenda = revisarMomento();
+        if (!window.erroresFormulario.validar(form)) {
+            Object.entries(fueraDeAgenda).forEach(([campo, mensaje]) => mostrarErrorCampo(`cita-${campo}`, mensaje));
+            document.getElementById('cita-usar-urgencia').hidden = !Object.keys(fueraDeAgenda).length;
+            return;
+        }
+        if (Object.keys(fueraDeAgenda).length) {
+            window.erroresFormulario.mostrar(form, fueraDeAgenda, 'La cita no se puede agendar en ese momento.');
+            document.getElementById('cita-usar-urgencia').hidden = false;
             return;
         }
 
         const citaId = document.getElementById('cita-id').value;
         const formData = new FormData(form);
-        let url = config.storeUrl || form.action;
+        const url = citaId ? `${baseUrl}/${encodeURIComponent(citaId)}` : config.storeUrl;
+        if (citaId) formData.append('_method', 'PUT');
 
-        if (citaId) {
-            url = `${baseUrl}/${encodeURIComponent(citaId)}`;
-            formData.append('_method', 'PUT');
-            const fechaInput = document.getElementById('cita-fecha');
-            if (fechaInput) fechaInput.removeAttribute('min');
-        }
-
+        const boton = document.getElementById('btn-guardar-cita');
+        boton.disabled = true;
+        boton.textContent = 'Guardando…';
         try {
-            const response = await fetch(url, opcionesFetch({ method: 'POST', body: formData }));
-            const data = await respuestaJson(response);
-            showNotification(data.message || 'Cita guardada', 'success');
-            cerrarModalCita();
-            setTimeout(() => location.reload(), 800);
-        } catch (e) {
-            if (e.validationErrors) {
-                Object.entries(e.validationErrors).forEach(([campo, msgs]) => {
-                    const mapa = {
-                        id_mascota: 'cita-mascota',
-                        rfc_profesional: 'cita-medico',
-                        fecha: 'cita-fecha',
-                        horario: 'cita-horario',
-                        tipo_cita: 'cita-tipo_cita',
-                        estado: 'cita-estado',
-                    };
-                    const fieldId = mapa[campo];
-                    if (fieldId) {
-                        mostrarErrorCampo(fieldId, Array.isArray(msgs) ? msgs[0] : msgs);
-                    }
-                });
-            }
-            showNotification('Error al guardar la cita: ' + e.message, 'error');
+            const data = await respuestaJson(await fetch(url, opcionesFetch({ method: 'POST', body: formData })));
+            window.recargarConAviso(data.message);
+        } catch (error) {
+            window.mostrarErrorGuardar(form, error);
+            boton.disabled = false;
+            boton.textContent = 'Guardar Cita';
         }
     }
 
@@ -375,6 +319,7 @@
             document.getElementById('cita-peso').value = cita.peso_mascota ?? '';
             document.getElementById('cita-observaciones').value = cita.observaciones || '';
 
+            momentoOriginal = `${fechaVal} ${(cita.horario || '').substring(0, 5)}`;
             document.getElementById('btn-eliminar-cita').style.display = 'inline-flex';
             limpiarErroresCita();
 
@@ -436,27 +381,25 @@
             const response = await fetch(
                 `${baseUrl}/${encodeURIComponent(id)}/estado`,
                 opcionesFetch({
-                    method: 'PATCH',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ estado }),
+                    method: 'POST',
+                    body: new URLSearchParams({ estado, _method: 'PATCH' }),
                 })
             );
             const data = await respuestaJson(response);
-            showNotification(data.message || 'Estado actualizado', 'success');
-            setTimeout(() => location.reload(), 600);
-        } catch (e) {
-            showNotification('Error: ' + e.message, 'error');
+            window.recargarConAviso(data.message);
+        } catch (error) {
+            showNotification(error.message, 'error');
         }
     }
 
-    function completarCita(id) {
-        if (confirm('¿Marcar esta cita como completada?')) {
+    async function completarCita(id) {
+        if (await window.confirmar('¿Marcar esta cita como completada?', { accion: 'Completar' })) {
             cambiarEstadoCita(id, 'Completada');
         }
     }
 
-    function cancelarCita(id) {
-        if (confirm('¿Cancelar esta cita?')) {
+    async function cancelarCita(id) {
+        if (await window.confirmar('¿Cancelar esta cita? El horario quedará libre.', { accion: 'Cancelar cita', peligro: true })) {
             cambiarEstadoCita(id, 'Cancelada');
         }
     }
@@ -464,19 +407,17 @@
     async function eliminarCita(id) {
         const citaId = id || document.getElementById('cita-id')?.value;
         if (!citaId) return;
-        if (!confirm('¿Eliminar esta cita permanentemente?')) return;
+        if (!await window.confirmar('¿Eliminar esta cita? No se puede deshacer.', { accion: 'Eliminar', peligro: true })) return;
 
         try {
             const response = await fetch(
                 `${baseUrl}/${encodeURIComponent(citaId)}`,
-                opcionesFetch({ method: 'DELETE' })
+                opcionesFetch({ method: 'POST', body: new URLSearchParams({ _method: 'DELETE' }) })
             );
             const data = await respuestaJson(response);
-            showNotification(data.message || 'Cita eliminada', 'success');
-            cerrarModalCita();
-            setTimeout(() => location.reload(), 600);
-        } catch (e) {
-            showNotification('Error al eliminar: ' + e.message, 'error');
+            window.recargarConAviso(data.message);
+        } catch (error) {
+            showNotification(error.message, 'error');
         }
     }
 
@@ -602,8 +543,8 @@
                 item.type = 'button';
                 item.className = 'calendario-cita-item';
                 item.innerHTML = `
-                    <strong>${cita.horario}</strong> — ${cita.mascota}
-                    <span>${cita.profesional} · ${cita.estado}</span>
+                    <strong>${e(cita.horario)}</strong> — ${e(cita.mascota)}
+                    <span>${e(cita.profesional)} · ${e(cita.estado)}</span>
                 `;
                 item.addEventListener('click', () => {
                     cerrarCalendario();
@@ -685,7 +626,7 @@
     }
 
     function showNotification(message, type) {
-        alert(message);
+        window.avisar(message, type);
     }
 
     document.addEventListener('DOMContentLoaded', () => {

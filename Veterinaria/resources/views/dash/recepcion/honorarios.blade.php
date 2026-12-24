@@ -1,7 +1,7 @@
 @extends('dash.recepcion')
 @section('page-title', 'Honorarios')
 @push('styles')
-  <link rel="stylesheet" href="{{ asset('css/recepcion/honorarios.css') }}">
+  <link rel="stylesheet" href="{{ asset('css/recepcion/honorarios.css') }}?v={{ filemtime(public_path('css/recepcion/honorarios.css')) }}">
   <meta name="csrf-token" content="{{ csrf_token() }}">
 @endpush
 @section('content')
@@ -336,5 +336,5 @@
     </div>
 </section>
 
-<script src="{{ asset('js/recepcion/honorarios.js') }}"></script>
+<script src="{{ asset('js/recepcion/honorarios.js') }}?v={{ filemtime(public_path('js/recepcion/honorarios.js')) }}"></script>
 @endsection

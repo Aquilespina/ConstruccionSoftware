@@ -182,7 +182,7 @@ body {
 .search-input:focus, .filter-select:focus, .form-control:focus {
   outline: none;
   border-color: var(--primary);
-  box-shadow: 0 0 0 3px rgba(5, 150, 105, 0.1);
+  box-shadow: 0 0 0 3px rgb(var(--marca-rgb, 5 150 105) / 0.1);
 }
 
 /* Tabla */
@@ -280,7 +280,7 @@ body {
   align-items: center;
   margin-bottom: 1.25rem;
   padding: 1rem;
-  background: linear-gradient(135deg, rgba(5, 150, 105, 0.08), rgba(59, 130, 246, 0.08));
+  background: linear-gradient(135deg, rgb(var(--marca-rgb, 5 150 105) / 0.08), rgba(59, 130, 246, 0.08));
   border: 1px solid var(--gray-200);
   border-radius: 0.75rem;
 }
