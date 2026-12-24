@@ -1,0 +1,8 @@
+# .htaccess de htdocs/ en InfinityFree. Lo publica el CD: no editar en el servidor.
+# Todo entra por public/, así que .env, vendor/ o las vistas no son accesibles.
+Options -MultiViews -Indexes
+
+RewriteEngine On
+RewriteCond %{REQUEST_URI} ^/(.+)/$
+RewriteRule ^ /%1 [R=301,L]
+RewriteRule ^(.*)$ public/$1 [L]

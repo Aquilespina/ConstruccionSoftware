@@ -37,3 +37,68 @@ jobs:
           for i in $(seq 1 20); do curl -fs localhost:10000/up >/dev/null && break; sleep 1; done
           curl -fsS -o /dev/null localhost:10000/up && curl -fsS -o /dev/null localhost:10000/login \
             || { docker logs app; exit 1; }
+
+  # Arma el sitio de InfinityFree, lo prueba y, en main, lo publica por FTPS.
+  # Necesita los secretos FTP_USERNAME y FTP_PASSWORD; sin ellos no publica.
+  infinityfree:
+    needs: tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    concurrency:
+      group: infinityfree-${{ github.ref }}
+    env:
+      PUBLICAR: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' && secrets.FTP_USERNAME != '' && secrets.FTP_PASSWORD != '' }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.3'
+          extensions: pdo_mysql, gd, zip
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: composer install --no-dev --optimize-autoloader --no-interaction --prefer-dist
+      - run: npm ci && npm run build
+      - name: Armar el paquete
+        run: |
+          mkdir ../paquete
+          cp -r app bootstrap config database lang public resources routes vendor artisan composer.json composer.lock ../paquete/
+          cp ../.github/infinityfree.htaccess ../paquete/.htaccess
+          find ../paquete -name '.env*' -delete
+          # InfinityFree no admite archivos de más de 10 MB
+          test -z "$(find ../paquete -size +10M -print)"
+          find ../paquete -type f | wc -l
+      - name: Probar el paquete con Apache
+        run: |
+          cp -r ../paquete /tmp/sitio
+          mkdir -p /tmp/sitio/storage/framework/{cache/data,sessions,views} /tmp/sitio/storage/logs
+          echo secreto > /tmp/sitio/.env.copia
+          chmod -R a+rwX /tmp/sitio
+          docker run -d --name sitio -p 8080:80 -v /tmp/sitio:/var/www/html -e SESSION_DRIVER=file -e CACHE_STORE=file \
+            -e APP_KEY="base64:$(openssl rand -base64 32)" php:8.3-apache \
+            sh -c 'docker-php-ext-install pdo_mysql >/dev/null && a2enmod rewrite >/dev/null && exec apache2-foreground'
+          for i in $(seq 1 60); do curl -fs localhost:8080/up >/dev/null && break; sleep 2; done
+          comprobar() {
+            codigo=$(curl -s -o /dev/null -w '%{http_code}' -H 'Accept: application/json' "localhost:8080$1")
+            echo "$1 -> $codigo"
+            [ "$codigo" = "$2" ] || { docker logs sitio | tail -40; tail -40 /tmp/sitio/storage/logs/*.log; exit 1; }
+          }
+          comprobar /up 200
+          comprobar /login 200
+          comprobar /css/shell.css 200
+          comprobar /api/recetas 401
+          comprobar /admin/citas 401
+          comprobar /login/ 301
+          for privado in /.env.copia /composer.json /config/database.php /resources/views/auth/login.blade.php /vendor/autoload.php; do
+            comprobar "$privado" 404
+          done
+      - name: Publicar en InfinityFree
+        if: env.PUBLICAR == 'true'
+        uses: SamKirkland/FTP-Deploy-Action@110f9186c050f71550953127052e77650219c287 # v4.4.0
+        with:
+          server: ftpupload.net
+          username: ${{ secrets.FTP_USERNAME }}
+          password: ${{ secrets.FTP_PASSWORD }}
+          protocol: ftps
+          local-dir: ./paquete/
+          server-dir: /htdocs/
