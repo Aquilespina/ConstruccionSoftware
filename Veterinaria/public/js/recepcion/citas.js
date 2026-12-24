@@ -4,17 +4,8 @@
 (function () {
     const config = window.CITAS_CONFIG || {};
     const baseUrl = config.baseUrl || '/recepcion/citas';
-    let citasCalendario = Array.isArray(config.citasCalendario) ? config.citasCalendario : [];
-    let calendarioMes = null;
-    let calendarioAnio = null;
     let citaDetalleActualId = null;
 
-    const MESES = [
-        'Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio',
-        'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre',
-    ];
-
-    const DIAS_SEMANA = ['Dom', 'Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb'];
 
     function opcionesFetch(opciones = {}) {
         const { headers: extraHeaders, ...rest } = opciones;
@@ -175,12 +166,14 @@
         });
 
         setupModalCitas();
-        setupModalCalendario();
         setupModalVerCita();
 
-        const hoy = new Date();
-        calendarioMes = hoy.getMonth() + 1;
-        calendarioAnio = hoy.getFullYear();
+        // Desde el calendario: ?ver=ID abre la cita
+        const ver = new URLSearchParams(window.location.search).get('ver');
+        if (/^\d+$/.test(ver || '')) {
+            window.history.replaceState(null, '', window.location.pathname);
+            verCita(ver);
+        }
     }
 
     function setupModalCitas() {
@@ -192,19 +185,6 @@
         modal.querySelector('.modal-content')?.addEventListener('click', (e) => e.stopPropagation());
         modal.addEventListener('click', (e) => {
             if (e.target === modal) cerrarModalCita();
-        });
-    }
-
-    function setupModalCalendario() {
-        const modal = document.getElementById('modal-calendario-citas');
-        if (!modal) return;
-
-        modal.querySelector('.modal-close')?.addEventListener('click', cerrarCalendario);
-        modal.querySelector('#btn-cerrar-calendario')?.addEventListener('click', cerrarCalendario);
-        document.getElementById('btn-calendario-anterior')?.addEventListener('click', () => cambiarMesCalendario(-1));
-        document.getElementById('btn-calendario-siguiente')?.addEventListener('click', () => cambiarMesCalendario(1));
-        modal.addEventListener('click', (e) => {
-            if (e.target === modal) cerrarCalendario();
         });
     }
 
@@ -240,6 +220,15 @@
 
         momentoOriginal = null;
         document.getElementById('cita-estado').value = 'Programada';
+
+        // Desde un hueco del calendario llegan ya elegidos el día y la hora
+        const hueco = new URLSearchParams(window.location.search);
+        if (hueco.has('fecha')) {
+            fechaInput.value = hueco.get('fecha');
+            document.getElementById('cita-horario').value = hueco.get('hora') || '';
+            window.history.replaceState(null, '', window.location.pathname);
+            actualizarAvisoMomento();
+        }
         document.getElementById('btn-eliminar-cita').style.display = 'none';
 
         modal.style.display = 'flex';
@@ -421,142 +410,6 @@
         }
     }
 
-    function abrirCalendario() {
-        const modal = document.getElementById('modal-calendario-citas');
-        if (!modal) return;
-
-        const hoy = new Date();
-        if (!calendarioMes) calendarioMes = hoy.getMonth() + 1;
-        if (!calendarioAnio) calendarioAnio = hoy.getFullYear();
-
-        modal.style.display = 'flex';
-        document.body.style.overflow = 'hidden';
-        renderizarCalendario();
-    }
-
-    function cerrarCalendario() {
-        const modal = document.getElementById('modal-calendario-citas');
-        if (modal) {
-            modal.style.display = 'none';
-            document.body.style.overflow = '';
-        }
-        document.getElementById('calendario-dia-detalle').style.display = 'none';
-    }
-
-    async function cambiarMesCalendario(delta) {
-        calendarioMes += delta;
-        if (calendarioMes > 12) {
-            calendarioMes = 1;
-            calendarioAnio += 1;
-        } else if (calendarioMes < 1) {
-            calendarioMes = 12;
-            calendarioAnio -= 1;
-        }
-
-        try {
-            const response = await fetch(
-                `${baseUrl}/calendario?mes=${calendarioMes}&anio=${calendarioAnio}`,
-                opcionesFetch()
-            );
-            const result = await respuestaJson(response);
-            citasCalendario = result.data || [];
-            if (result.hoy) config.hoy = result.hoy;
-        } catch (e) {
-            console.warn('Usando citas en memoria:', e.message);
-        }
-
-        renderizarCalendario();
-    }
-
-    function obtenerCitasPorFecha(fechaStr) {
-        return citasCalendario.filter((c) => c.fecha === fechaStr);
-    }
-
-    function renderizarCalendario() {
-        const grid = document.getElementById('calendario-grid');
-        const titulo = document.getElementById('calendario-mes-titulo');
-        const hoyLabel = document.getElementById('calendario-hoy-label');
-        if (!grid || !titulo) return;
-
-        titulo.textContent = `${MESES[calendarioMes - 1]} ${calendarioAnio}`;
-        if (hoyLabel && config.hoy) {
-            const hoyFmt = formatearFechaLegible(config.hoy);
-            hoyLabel.textContent = `Hoy: ${hoyFmt}`;
-        }
-
-        grid.innerHTML = '';
-
-        DIAS_SEMANA.forEach((dia) => {
-            const header = document.createElement('div');
-            header.className = 'calendario-dia-header';
-            header.textContent = dia;
-            grid.appendChild(header);
-        });
-
-        const primerDia = new Date(calendarioAnio, calendarioMes - 1, 1);
-        const ultimoDia = new Date(calendarioAnio, calendarioMes, 0).getDate();
-        const inicioSemana = primerDia.getDay();
-
-        for (let i = 0; i < inicioSemana; i++) {
-            const vacio = document.createElement('div');
-            vacio.className = 'calendario-celda calendario-celda-vacia';
-            grid.appendChild(vacio);
-        }
-
-        for (let dia = 1; dia <= ultimoDia; dia++) {
-            const fechaStr = `${calendarioAnio}-${String(calendarioMes).padStart(2, '0')}-${String(dia).padStart(2, '0')}`;
-            const citasDia = obtenerCitasPorFecha(fechaStr);
-            const celda = document.createElement('button');
-            celda.type = 'button';
-            celda.className = 'calendario-celda';
-            if (fechaStr === config.hoy) {
-                celda.classList.add('calendario-hoy');
-            }
-            if (citasDia.length > 0) {
-                celda.classList.add('calendario-con-citas');
-            }
-
-            celda.innerHTML = `
-                <span class="calendario-numero">${dia}</span>
-                ${citasDia.length ? `<span class="calendario-badge">${citasDia.length}</span>` : ''}
-            `;
-
-            celda.addEventListener('click', () => mostrarDetalleDiaCalendario(fechaStr, citasDia));
-            grid.appendChild(celda);
-        }
-    }
-
-    function mostrarDetalleDiaCalendario(fechaStr, citasDia) {
-        const panel = document.getElementById('calendario-dia-detalle');
-        const titulo = document.getElementById('calendario-dia-titulo');
-        const lista = document.getElementById('calendario-dia-lista');
-        if (!panel || !titulo || !lista) return;
-
-        titulo.textContent = formatearFechaLegible(fechaStr);
-        lista.innerHTML = '';
-
-        if (!citasDia.length) {
-            lista.innerHTML = '<p class="calendario-sin-citas">No hay citas este día.</p>';
-        } else {
-            citasDia.forEach((cita) => {
-                const item = document.createElement('button');
-                item.type = 'button';
-                item.className = 'calendario-cita-item';
-                item.innerHTML = `
-                    <strong>${e(cita.horario)}</strong> — ${e(cita.mascota)}
-                    <span>${e(cita.profesional)} · ${e(cita.estado)}</span>
-                `;
-                item.addEventListener('click', () => {
-                    cerrarCalendario();
-                    verCita(cita.id_cita);
-                });
-                lista.appendChild(item);
-            });
-        }
-
-        panel.style.display = 'block';
-    }
-
     function formatearFechaLegible(fecha) {
         if (!fecha) return '—';
         const str = typeof fecha === 'string' ? fecha.substring(0, 10) : fecha;
@@ -649,5 +502,4 @@
     window.completarCita = completarCita;
     window.cancelarCita = cancelarCita;
     window.eliminarCita = eliminarCita;
-    window.abrirCalendario = abrirCalendario;
 })();

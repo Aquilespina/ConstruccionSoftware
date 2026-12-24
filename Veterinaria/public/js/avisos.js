@@ -75,6 +75,12 @@
         dialogo.showModal();
     });
 
+    // «2026-12-24 18:13:43» o «2026-12-24» → «24/12/2026»
+    window.fechaCorta = (valor) => {
+        const partes = /^(\d{4})-(\d{2})-(\d{2})/.exec(valor ?? '');
+        return partes ? `${partes[3]}/${partes[2]}/${partes[1]}` : '—';
+    };
+
     window.escaparHtml = (texto) => {
         const mapa = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
         return String(texto ?? '').replace(/[&<>"']/g, (c) => mapa[c]);

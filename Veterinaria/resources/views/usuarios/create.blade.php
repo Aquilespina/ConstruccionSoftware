@@ -45,10 +45,10 @@
     
     <div class="form-actions">
         <button type="submit" class="btn-primary">
-            <i class="fas fa-save"></i> Guardar Usuario
+            Guardar Usuario
         </button>
         <button type="button" class="btn-secondary" id="cancelarUsuario">
-            <i class="fas fa-times"></i> Cancelar
+            Cancelar
         </button>
     </div>
 </form>

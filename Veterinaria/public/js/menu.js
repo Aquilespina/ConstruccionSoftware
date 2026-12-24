@@ -23,3 +23,13 @@ document.addEventListener('DOMContentLoaded', () => {
     movil.addEventListener('change', cerrar);
     menu.querySelector('.nav-item.active')?.scrollIntoView({ block: 'nearest' });
 });
+
+// Un acceso directo con ?nueva=1 abre el formulario de alta de la sección
+window.addEventListener('load', () => {
+    const parametros = new URLSearchParams(window.location.search);
+    if (!parametros.has('nueva')) return;
+    parametros.delete('nueva');
+    const resto = parametros.toString();
+    window.history.replaceState(null, '', window.location.pathname + (resto ? `?${resto}` : '') + window.location.hash);
+    document.querySelector('.module.active .module-actions button.btn-primary')?.click();
+});

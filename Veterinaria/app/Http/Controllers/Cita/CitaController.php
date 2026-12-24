@@ -21,37 +21,28 @@ class CitaController extends Controller
 
     public function index()
     {
-        $mascotas = Mascota::with('propietario')->orderBy('nombre')->get(['id_mascota', 'nombre', 'estado', 'id_propietario']);
+        $hoy = Carbon::today()->toDateString();
+        $citas = Cita::with(['mascota.propietario', 'profesional'])->orderBy('fecha')->orderBy('horario')->get();
+        $dia = fn (Cita $cita) => $cita->fecha->toDateString();
         $profesionales = Profesional::orderBy('nombre')->get(['rfc', 'nombre', 'activo']);
 
-        $hoy = Carbon::today();
-
-        $citasQuery = Cita::with(['mascota.propietario', 'profesional'])
-            ->orderBy('fecha')
-            ->orderBy('horario');
-
-        $citasTodas = (clone $citasQuery)->get();
-        $citasHoy = (clone $citasQuery)->whereDate('fecha', $hoy)->get();
-        $citasProximas = (clone $citasQuery)->whereDate('fecha', '>', $hoy)->get();
-        $citasPasadas = (clone $citasQuery)->whereDate('fecha', '<', $hoy)->get();
-
-        $citasCalendario = $citasTodas->map(function (Cita $cita) {
-            return $this->formatearCitaParaCalendario($cita);
-        })->values();
-
-        // Para avisar en el formulario antes de enviarlo
-        $horarioClinica = array_intersect_key(Clinica::datos(), array_flip(['hora_apertura', 'hora_cierre', 'dias_trabajo']));
-
-        return view('dash.recepcion.citas', compact(
-            'horarioClinica',
-            'mascotas',
-            'profesionales',
-            'citasHoy',
-            'citasProximas',
-            'citasPasadas',
-            'citasTodas',
-            'citasCalendario'
-        ));
+        return view('dash.recepcion.citas', [
+            'mascotas' => Mascota::with('propietario')->orderBy('nombre')->get(['id_mascota', 'nombre', 'estado', 'id_propietario']),
+            'profesionales' => $profesionales,
+            'listas' => [
+                'hoy' => ['Hoy', 'schedule', $citas->filter(fn ($c) => $dia($c) === $hoy)],
+                'proximas' => ['Próximas', 'event_upcoming', $citas->filter(fn ($c) => $dia($c) > $hoy)],
+                'pasadas' => ['Pasadas', 'history', $citas->filter(fn ($c) => $dia($c) < $hoy)->reverse()],
+                'todas' => ['Todas', 'calendar_month', $citas->reverse()],
+            ],
+            'indicadores' => [
+                'hoy' => $citas->filter(fn ($c) => $dia($c) === $hoy && $c->estado !== 'Cancelada')->count(),
+                'proximas' => $citas->filter(fn ($c) => $dia($c) > $hoy && $c->estado === 'Programada')->count(),
+                'profesionales' => $profesionales->where('activo', true)->count(),
+            ],
+            // Para avisar en el formulario antes de enviarlo
+            'horarioClinica' => array_intersect_key(Clinica::datos(), array_flip(['hora_apertura', 'hora_cierre', 'dias_trabajo'])),
+        ]);
     }
 
     public function store(Request $request)
@@ -137,28 +128,34 @@ class CitaController extends Controller
         ]);
     }
 
+    // Semana de lunes a domingo; ?semana= admite cualquier día de ella
     public function calendario(Request $request)
     {
-        $request->validate(['mes' => 'nullable|integer|between:1,12', 'anio' => 'nullable|integer|between:2000,2100']);
-        $mes = (int) $request->query('mes', now()->month);
-        $anio = (int) $request->query('anio', now()->year);
+        $request->validate(['semana' => 'nullable|date_format:Y-m-d']);
+        $inicio = Carbon::parse($request->query('semana', 'today'))->startOfWeek(Carbon::MONDAY);
+        $fin = $inicio->copy()->addDays(6);
 
-        $inicio = Carbon::create($anio, $mes, 1)->startOfMonth();
-        $fin = (clone $inicio)->endOfMonth();
-
-        $citas = Cita::with(['mascota.propietario', 'profesional'])
-            ->whereBetween('fecha', [$inicio->format('Y-m-d'), $fin->format('Y-m-d')])
-            ->orderBy('fecha')
+        $citas = Cita::with(['mascota', 'profesional'])
+            ->whereDate('fecha', '>=', $inicio->toDateString())
+            ->whereDate('fecha', '<=', $fin->toDateString())
+            ->where('estado', '!=', 'Cancelada')
             ->orderBy('horario')
-            ->get()
-            ->map(fn (Cita $cita) => $this->formatearCitaParaCalendario($cita));
+            ->get();
 
-        return response()->json([
-            'success' => true,
-            'mes' => $mes,
-            'anio' => $anio,
-            'hoy' => Carbon::today()->format('Y-m-d'),
-            'data' => $citas,
+        // El horario de la clínica, ampliado si hay citas fuera de él (urgencias)
+        $clinica = Clinica::datos();
+        $horas = $citas->map(fn (Cita $c) => (int) substr((string) $c->horario, 0, 2));
+        $cierre = $clinica['hora_cierre'] ?: '18:00';
+        $ultima = (int) substr($cierre, 0, 2) - (str_ends_with(substr($cierre, 0, 5), ':00') ? 1 : 0);
+        $primera = (int) substr($clinica['hora_apertura'] ?: '09:00', 0, 2);
+
+        return view('dash.recepcion.calendario', [
+            'inicio' => $inicio,
+            'fin' => $fin,
+            'dias' => collect(range(0, 6))->map(fn ($n) => $inicio->copy()->addDays($n)),
+            'horas' => range(min($primera, $horas->min() ?? $primera), max($ultima, $horas->max() ?? $ultima)),
+            'citas' => $citas->groupBy(fn (Cita $c) => $c->fecha->toDateString().' '.(int) substr((string) $c->horario, 0, 2)),
+            'profesionales' => Profesional::orderBy('nombre')->get(['rfc', 'nombre']),
         ]);
     }
 
@@ -276,28 +273,5 @@ class CitaController extends Controller
                 'horario' => 'El profesional ya tiene una cita a las '.substr((string) $ocupada, 0, 5).' ese día. Elige otra hora u otro profesional.',
             ]);
         }
-    }
-
-    private function formatearCitaParaCalendario(Cita $cita): array
-    {
-        $fecha = $cita->fecha instanceof Carbon
-            ? $cita->fecha->format('Y-m-d')
-            : Carbon::parse($cita->fecha)->format('Y-m-d');
-
-        return [
-            'id_cita' => $cita->id_cita,
-            'fecha' => $fecha,
-            'horario' => substr((string) $cita->horario, 0, 5),
-            'estado' => $cita->estado,
-            'tipo_cita' => $cita->tipo_cita,
-            'tipo_servicio' => $cita->tipo_servicio,
-            'id_mascota' => $cita->id_mascota,
-            'rfc_profesional' => $cita->rfc_profesional,
-            'mascota' => $cita->mascota->nombre ?? $cita->nombre_mascota ?? 'Mascota',
-            'profesional' => $cita->profesional->nombre ?? $cita->nombre_medico ?? 'Profesional',
-            'propietario' => $cita->mascota->propietario->nombre ?? '—',
-            'tarifa' => $cita->tarifa,
-            'observaciones' => $cita->observaciones,
-        ];
     }
 }

@@ -1,6 +1,8 @@
         <!-- Configuración Module -->
         <section id="mod-configuracion" class="module">
-          <div class="module-header"><h2 class="module-title">Configuración del Sistema</h2></div>
+  <x-encabezado titulo="Configuración del Sistema" texto="Datos de la clínica y horario de atención.">
+  </x-encabezado>
+
           <form id="configuracionForm" action="{{ route('admin.configuracion') }}">
             <div class="form-section">
               <h3 class="form-section-title">Datos de la clínica</h3>

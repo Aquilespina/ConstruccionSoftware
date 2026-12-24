@@ -1,24 +1,24 @@
 {{-- Menú del administrador: el mismo en /admin y en cada sección de la clínica --}}
 @foreach ([
   '' => [
-    ['#home', '🏠', 'Inicio'],
+    ['#home', 'home', 'Inicio'],
   ],
   'Clínica' => [
-    ['admin.propietarios.index', '🧑', 'Propietarios', 'admin.propietarios.*'],
-    ['#mascotas', '🐾', 'Mascotas'],
-    ['admin.citas.index', '📅', 'Citas', 'admin.citas.*'],
-    ['admin.profesionales.index', '🩺', 'Profesionales', 'admin.profesionales.*'],
-    ['admin.recepcion.expedientes', '📋', 'Historial Médico', 'admin.recepcion.expedientes'],
-    ['admin.recepcion.recetas', '💊', 'Recetas', 'admin.recepcion.recetas'],
-    ['admin.hospitalizaciones.index', '🏥', 'Hospitalizaciones', 'admin.hospitalizaciones.*'],
-    ['admin.honorarios.honorarios.index', '💵', 'Honorarios', 'admin.honorarios.*'],
+    ['admin.propietarios.index', 'person', 'Propietarios', 'admin.propietarios.*'],
+    ['#mascotas', 'sound_detection_dog_barking', 'Mascotas'],
+    ['admin.citas.index', 'calendar_month', 'Citas', 'admin.citas.*'],
+    ['admin.profesionales.index', 'stethoscope', 'Profesionales', 'admin.profesionales.*'],
+    ['admin.recepcion.expedientes', 'clinical_notes', 'Historial Médico', 'admin.recepcion.expedientes*'],
+    ['admin.recepcion.recetas', 'prescriptions', 'Recetas', 'admin.recepcion.recetas'],
+    ['admin.hospitalizaciones.index', 'local_hospital', 'Hospitalizaciones', 'admin.hospitalizaciones.*'],
+    ['admin.honorarios.honorarios.index', 'receipt_long', 'Honorarios', 'admin.honorarios.*'],
   ],
   'Administración' => [
-    ['#usuarios', '👥', 'Usuarios'],
-    ['#finanzas', '💰', 'Finanzas'],
-    ['#inventario', '📦', 'Inventario'],
-    ['#reportes', '📊', 'Reportes'],
-    ['#configuracion', '⚙️', 'Configuración'],
+    ['#usuarios', 'group', 'Usuarios'],
+    ['#finanzas', 'payments', 'Finanzas'],
+    ['#inventario', 'inventory_2', 'Inventario'],
+    ['#reportes', 'bar_chart', 'Reportes'],
+    ['#configuracion', 'settings', 'Configuración'],
   ],
 ] as $grupo => $opciones)
   @if ($grupo)
@@ -31,7 +31,7 @@
        href="{{ $modulo ? route('admin.home').$destino : route($destino) }}"
        @if ($modulo) data-target="{{ $modulo }}" @endif
        @if ($activa) aria-current="page" @endif>
-      <span class="nav-icon">{{ $icono }}</span>
+      <x-icono :n="$icono" class="nav-icon" />
       <span class="nav-label">{{ $texto }}</span>
     </a>
   @endforeach

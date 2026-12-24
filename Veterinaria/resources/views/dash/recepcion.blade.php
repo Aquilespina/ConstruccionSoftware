@@ -5,6 +5,10 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>@yield('page-title', 'Inicio') - {{ $clinica['nombre'] }}</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600&family=Red+Hat+Text:wght@600;700&family=Source+Code+Pro:wght@500;600&display=swap">
+  <link rel="stylesheet" href="{{ \App\Support\Iconos::fuente() }}">
   <link rel="stylesheet" href="{{ asset('css/recepcion.css') }}?v={{ filemtime(public_path('css/recepcion.css')) }}">
   @stack('styles')
   {{-- Va al final: la estructura es la misma aunque cada pantalla traiga sus estilos --}}
@@ -69,7 +73,7 @@
       cursor: pointer;
     }
     .gs-item:hover,
-    .gs-item.gs-active { background: #f0f9ff; }
+    .gs-item.gs-active { background: var(--superficie-baja); }
 
     .gs-item-titulo {
       font-size: 13px;
@@ -99,7 +103,7 @@
       width: 13px;
       height: 13px;
       border: 2px solid #e2e8f0;
-      border-top-color: #3b82f6;
+      border-top-color: var(--primary);
       border-radius: 50%;
       animation: gs-spin 0.6s linear infinite;
       vertical-align: middle;
@@ -131,7 +135,7 @@
     <!-- Sidebar -->
     <aside class="sidebar" id="sidebar">
       <div class="sidebar-header">
-        <div class="logo">{{ $esAdmin ? '⚙️' : '🩺' }}</div>
+        <div class="logo"><x-icono n="pets" /></div>
         <div class="sidebar-header-text">
           <div class="brand-name">{{ $clinica['nombre'] }}</div>
           <div class="brand-subtitle">{{ $esAdmin ? 'Administración' : 'Recepción' }}</div>
@@ -145,63 +149,63 @@
         <!-- Inicio -->
         <a href="{{ route('recepcion.home') }}"
            class="nav-item {{ request()->routeIs('recepcion.home') ? 'active' : '' }}">
-          <span class="nav-icon">🏠</span>
+          <x-icono n="home" class="nav-icon" />
           <span class="nav-label">Inicio</span>
         </a>
 
         <!-- Propietarios (nombre: propietarios.*) -->
         <a href="{{ route('propietarios.index') }}"
            class="nav-item {{ request()->routeIs('propietarios.*') ? 'active' : '' }}">
-          <span class="nav-icon">👥</span>
+          <x-icono n="group" class="nav-icon" />
           <span class="nav-label">Propietarios</span>
         </a>
 
         <!-- Mascotas (nombre: mascotas.*) -->
         <a href="{{ route('mascotas.index') }}"
            class="nav-item {{ request()->routeIs('mascotas.*') ? 'active' : '' }}">
-          <span class="nav-icon">🐾</span>
+          <x-icono n="sound_detection_dog_barking" class="nav-icon" />
           <span class="nav-label">Mascotas</span>
         </a>
 
         <!-- Profesionales (nombre: profesionales.*) -->
         <a href="{{ route('profesionales.index') }}"
            class="nav-item {{ request()->routeIs('profesionales.*') ? 'active' : '' }}">
-          <span class="nav-icon">🧑‍⚕️</span>
+          <x-icono n="stethoscope" class="nav-icon" />
           <span class="nav-label">Profesionales</span>
         </a>
 
         <!-- Citas (nombre: citas.*) -->
         <a href="{{ route('citas.index') }}"
            class="nav-item {{ request()->routeIs('citas.*') ? 'active' : '' }}">
-          <span class="nav-icon">📅</span>
+          <x-icono n="calendar_month" class="nav-icon" />
           <span class="nav-label">Citas</span>
         </a>
 
         <!-- Historial Médico (nombre: recepcion.expedientes) -->
         <a href="{{ route('recepcion.expedientes') }}"
-           class="nav-item {{ request()->routeIs('recepcion.expedientes') ? 'active' : '' }}">
-          <span class="nav-icon">📋</span>
+           class="nav-item {{ request()->routeIs('recepcion.expedientes*') ? 'active' : '' }}">
+          <x-icono n="clinical_notes" class="nav-icon" />
           <span class="nav-label">Historial Médico</span>
         </a>
 
         <!-- Recetas (nombre: recepcion.recetas) -->
         <a href="{{ route('recepcion.recetas') }}"
            class="nav-item {{ request()->routeIs('recepcion.recetas') ? 'active' : '' }}">
-          <span class="nav-icon">💊</span>
+          <x-icono n="prescriptions" class="nav-icon" />
           <span class="nav-label">Recetas</span>
         </a>
 
         <!-- Honorarios (nombre: honorarios.honorarios.index) -->
         <a href="{{ route('honorarios.honorarios.index') }}"
            class="nav-item {{ request()->routeIs('honorarios.honorarios.*') ? 'active' : '' }}">
-          <span class="nav-icon">💵</span>
+          <x-icono n="receipt_long" class="nav-icon" />
           <span class="nav-label">Honorarios</span>
         </a>
 
         <!-- Hospitalizaciones -->
         <a href="{{ route('hospitalizaciones.index') }}"
            class="nav-item {{ request()->routeIs('hospitalizaciones.*') ? 'active' : '' }}">
-          <span class="nav-icon">🏥</span>
+          <x-icono n="local_hospital" class="nav-icon" />
           <span class="nav-label">Hospitalizaciones</span>
         </a>
         @endif
@@ -211,7 +215,7 @@
         <form method="POST" action="{{ route('logout') }}">
           @csrf
           <button type="submit" class="logout-btn">
-            <span class="nav-icon">↩️</span>
+            <x-icono n="logout" class="nav-icon" />
             <span>Cerrar sesión</span>
           </button>
         </form>
@@ -232,6 +236,7 @@
               <line x1="3" y1="18" x2="21" y2="18"></line>
             </svg>
           </button>
+          @yield('volver')
           <h1 class="page-title" id="pageTitle">
             @hasSection('page-title')
               @yield('page-title')
@@ -242,6 +247,7 @@
         </div>
 
         <div class="header-right">
+          @yield('acciones')
           <div class="search-container">
             <svg class="search-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
               <path d="M21 21L16.514 16.506L21 21ZM19 10.5C19 15.194 15.194 19 10.5 19C5.806 19 2 15.194 2 10.5C2 5.806 5.806 2 10.5 2C15.194 2 19 5.806 19 10.5Z" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>

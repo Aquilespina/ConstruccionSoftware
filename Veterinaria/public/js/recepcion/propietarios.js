@@ -261,8 +261,7 @@ function verPropietario(id) {
         document.getElementById('ver-direccion').value =
             propietario.direccion || '';
 
-        document.getElementById('ver-fecha').value =
-            propietario.fecha_registro || '';
+        document.getElementById('ver-fecha').value = fechaCorta(propietario.fecha_registro);
 
         let mascotasHtml = '';
 

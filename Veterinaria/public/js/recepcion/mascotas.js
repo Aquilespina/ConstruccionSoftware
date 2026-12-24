@@ -38,22 +38,22 @@ function obtenerAvatarMascota(especie) {
     const especieNormalizada = String(especie || '').toLowerCase();
 
     if (especieNormalizada.includes('gat')) {
-        return '🐈';
+        return 'pets';
     }
 
     if (especieNormalizada.includes('ave')) {
-        return '🐦';
+        return 'flutter_dash';
     }
 
     if (especieNormalizada.includes('rep')) {
-        return '🦎';
+        return 'pets';
     }
 
     if (especieNormalizada.includes('rod')) {
-        return '🐹';
+        return 'pets';
     }
 
-    return '🐕';
+    return 'sound_detection_dog_barking';
 }
 
 function mostrarTextoDetalleMascota(id, valor, fallback = '-') {
@@ -258,7 +258,7 @@ function obtenerFilaMascotaHtml(mascota) {
                 <tr data-especie="${escaparHtml(normalizarTextoFiltroMascota(mascota.especie))}" data-estado="${escaparHtml(normalizarTextoFiltroMascota(mascota.estado))}" data-nombre="${escaparHtml(normalizarTextoFiltroMascota(mascota.nombre))}">
                     <td>
                         <div style="display: flex; align-items: center; gap: 0.75rem;">
-                            <div class="pet-avatar">${mascota.avatar || '🐕'}</div>
+                            <div class="pet-avatar"><span class="icono" aria-hidden="true">${mascota.avatar || 'pets'}</span></div>
                             <div>
                                 <div style="font-weight: 600;">${escaparHtml(mascota.nombre ?? '-')}</div>
                                 <div style="font-size: 0.75rem; color: var(--gray-500);">ID: ${mascota.id_mascota ?? ''}</div>
@@ -269,7 +269,7 @@ function obtenerFilaMascotaHtml(mascota) {
                     <td>${escaparHtml(mascota.raza ?? '-')}</td>
                     <td>${escaparHtml(mascota.propietario ?? '-')}</td>
                     <td>${mascota.edad ?? '-'}</td>
-                    <td>${mascota.ultima_visita ?? '-'}</td>
+                    <td>${fechaCorta(mascota.ultima_visita)}</td>
                     <td>
                         <div style="display: flex; gap: 0.5rem;">
                             <button class="btn-outline" onclick="verMascota('${mascota.id_mascota}')">Ver</button>
@@ -316,8 +316,8 @@ function cargarDetalleMascotaEnVista(mascota) {
     mostrarTextoDetalleMascota('ver-mascota-sexo', sexo);
     mostrarTextoDetalleMascota('ver-mascota-edad', mascota?.edad ?? '-');
     mostrarTextoDetalleMascota('ver-mascota-peso', mascota?.peso !== null && mascota?.peso !== undefined && mascota?.peso !== '' ? `${mascota.peso} kg` : '-');
-    mostrarTextoDetalleMascota('ver-mascota-ultima-visita', mascota?.ultima_visita || '-');
-    mostrarTextoDetalleMascota('ver-mascota-created-at', mascota?.fecha_registro || '-');
+    mostrarTextoDetalleMascota('ver-mascota-ultima-visita', fechaCorta(mascota?.ultima_visita));
+    mostrarTextoDetalleMascota('ver-mascota-created-at', fechaCorta(mascota?.fecha_registro));
     mostrarTextoDetalleMascota('ver-mascota-registrada-por', mascota?.registrada_por || 'Sin registro');
     mostrarTextoDetalleMascota('ver-mascota-historial', mascota?.historial_medico || 'Sin historial médico registrado.');
     mostrarTextoDetalleMascota('ver-mascota-total-citas', mascota?.total_citas ?? 0);
@@ -355,7 +355,6 @@ function limpiarModalVerMascota() {
     mostrarTextoDetalleMascota('ver-mascota-registrada-por', '-');
     mostrarTextoDetalleMascota('ver-mascota-historial', 'Sin historial médico registrado.');
     mostrarTextoDetalleMascota('ver-mascota-total-citas', '0');
-    mostrarTextoDetalleMascota('ver-mascota-avatar', '🐾');
 }
 
 async function verMascota(id) {

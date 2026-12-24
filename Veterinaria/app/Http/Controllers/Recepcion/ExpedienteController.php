@@ -20,7 +20,60 @@ class ExpedienteController extends Controller
             ->orderBy('nombre')
             ->get();
 
-        return view('dash.recepcion.expedientes', compact('mascotas'));
+        return view('dash.recepcion.expedientes', [
+            'mascotas' => $mascotas,
+            'indicadores' => [
+                'expedientes' => $mascotas->count(),
+                'activos' => $mascotas->where('estado', 'activo')->count(),
+                'consultas' => $mascotas->sum('citas_count'),
+            ],
+        ]);
+    }
+
+    public function show(string $id)
+    {
+        $mascota = Mascota::with(['propietario', 'hospitalizaciones', 'recetas'])->findOrFail($id);
+        $atendidas = Cita::with('profesional')->where('id_mascota', $id)->where('estado', 'Completada')
+            ->orderByDesc('fecha')->orderByDesc('horario')->get();
+
+        // El peso solo se conoce en las visitas donde se anotó
+        $pesos = $atendidas->filter(fn (Cita $c) => (float) $c->peso_mascota > 0)->take(8)->reverse()
+            ->map(fn (Cita $c) => ['fecha' => $c->fecha->format('d/m/y'), 'valor' => (float) $c->peso_mascota])->values();
+
+        $eventos = $atendidas->toBase()->map(fn (Cita $c) => [
+            'tipo' => 'consulta', 'icono' => 'stethoscope', 'tono' => 'marca',
+            'orden' => $c->fecha->format('Y-m-d').' '.$c->horario,
+            'fecha' => $c->fecha->format('d/m/Y'),
+            'titulo' => $c->tipo_servicio ?: ($c->tipo_cita ?? 'Consulta'),
+            'etiqueta' => $c->tipo_cita ?? 'Consulta',
+            'texto' => implode(' · ', array_filter([$c->profesional?->nombre, $c->diagnostico, $c->observaciones])),
+            'dato' => (float) $c->peso_mascota > 0 ? (float) $c->peso_mascota.' kg' : null,
+        ])->concat($mascota->hospitalizaciones->map(fn ($h) => [
+            'tipo' => 'hospitalizacion', 'icono' => 'local_hospital', 'tono' => 'ambar',
+            'orden' => (string) $h->fecha_ingreso,
+            'fecha' => Carbon::parse($h->fecha_ingreso)->format('d/m/Y'),
+            'titulo' => "Hospitalización #{$h->id_hospitalizacion}",
+            'etiqueta' => $h->estado,
+            'texto' => (string) $h->observaciones,
+            'dato' => $h->fecha_egreso ? 'Egreso '.Carbon::parse($h->fecha_egreso)->format('d/m/Y') : null,
+            'url' => route('hospitalizaciones.show', $h->id_hospitalizacion),
+        ]))->concat($mascota->recetas->map(fn ($r) => [
+            'tipo' => 'receta', 'icono' => 'prescriptions', 'tono' => 'azul',
+            'orden' => $r->fecha->format('Y-m-d H:i:s'),
+            'fecha' => $r->fecha->format('d/m/Y'),
+            'titulo' => sprintf('Receta REC-%03d', $r->id_receta),
+            'etiqueta' => 'Receta',
+            'texto' => implode(' · ', array_filter([$r->medicamento, $r->dosis])),
+            'dato' => null,
+        ]))->sortByDesc('orden')->values();
+
+        return view('dash.recepcion.expediente', [
+            'mascota' => $mascota,
+            'atendidas' => $atendidas,
+            'pesos' => $pesos,
+            'eventos' => $eventos,
+            'motivos' => $atendidas->countBy(fn (Cita $c) => $c->tipo_cita ?? 'Consulta')->sortDesc(),
+        ]);
     }
 
     public function historial(string $id)
@@ -84,7 +137,7 @@ class ExpedienteController extends Controller
             ]);
 
         // Timeline unificado ordenado por fecha descendente
-        $timeline = $consultas->merge($hospitalizaciones)
+        $timeline = $consultas->toBase()->merge($hospitalizaciones)
             ->sortByDesc('fecha_orden')
             ->values();
 

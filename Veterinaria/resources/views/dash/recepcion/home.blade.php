@@ -1,233 +1,81 @@
 @extends('dash.recepcion')
 
-@push('styles')
-<style>
-  .dashboard-panel-actions {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-  }
-
-  .panel-card {
-    background: #ffffff;
-    border-radius: 10px;
-    padding: 14px;
-    box-shadow: 0 8px 20px rgba(15,23,42,0.05);
-    border: 1px solid rgba(2,6,23,0.04);
-    margin-top: 18px;
-  }
-
-  .panel-header {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    margin-bottom: 10px;
-  }
-
-  .panel-title {
-    font-size: 1.05rem;
-    font-weight: 700;
-    color: #0f172a;
-  }
-
-  /* TABLE FLUJO CLÍNICO */
-  .flujo-table {
-    width: 100%;
-    border-collapse: collapse;
-    font-size: 0.95rem;
-  }
-
-  .flujo-table thead {
-    background: #f1f5f9;
-  }
-
-  .flujo-table th {
-    text-align: left;
-    padding: 12px;
-    font-weight: 700;
-    border-bottom: 1px solid #e2e8f0;
-  }
-
-  .flujo-table td {
-    padding: 12px;
-    border-bottom: 1px solid #f1f5f9;
-  }
-
-  .flujo-row:hover {
-    background: #f8fafc;
-  }
-
-  .empty-state {
-    text-align: center;
-    color: #94a3b8;
-    padding: 14px;
-  }
-</style>
-@endpush
-
 @section('content')
-
 <section class="module active">
+  <x-encabezado :titulo="'Bienvenido/a, '.Auth::user()->nombre_usuario"
+    :texto="'Panel de recepción — Flujo clínico del día · '.now()->locale('es')->isoFormat('D [de] MMMM [de] YYYY')">
+    <a class="btn-secondary" href="{{ route('citas.calendario') }}"><x-icono n="calendar_month" /> Calendario</a>
+    <a class="btn-primary" href="{{ route('citas.index', ['nueva' => 1]) }}"><x-icono n="add_circle" /> Nueva Cita</a>
+  </x-encabezado>
 
-  <div class="welcome-section">
-    <h1 class="welcome-title">
-      Bienvenido/a, {{ Auth::user()->nombre_usuario }}
-    </h1>
-    <p class="welcome-subtitle">
-      Panel de recepción - Flujo clínico del día
-    </p>
+  <div class="stats-grid" aria-label="Indicadores de recepción">
+    <x-indicador titulo="Citas de hoy" icono="calendar_today" id="citas-hoy" nota="Sin contar canceladas" />
+    <x-indicador titulo="Pacientes nuevos" icono="pets" tono="ambar" id="pacientes-nuevos" nota="Primera cita este mes" />
+    <x-indicador titulo="Consultas pendientes" icono="stethoscope" id="consultas-pendientes" nota="Programadas después de hoy" />
+    <x-indicador titulo="Hospitalizaciones" icono="local_hospital" tono="azul" id="hospitalizaciones" nota="Pacientes activos" />
   </div>
 
-  {{-- STATS --}}
-  <div class="stats-grid">
-    <div class="stat-card">
-      <div class="stat-header">
-        <h3 class="stat-title">Citas de Hoy</h3>
-        <div class="stat-icon">📅</div>
-      </div>
-      <div class="stat-value" id="citas-hoy">—</div>
-    </div>
-
-    <div class="stat-card">
-      <div class="stat-header">
-        <h3 class="stat-title">Pacientes Nuevos</h3>
-        <div class="stat-icon">🐾</div>
-      </div>
-      <div class="stat-value" id="pacientes-nuevos">—</div>
-    </div>
-
-    <div class="stat-card">
-      <div class="stat-header">
-        <h3 class="stat-title">Consultas Pendientes</h3>
-        <div class="stat-icon">🩺</div>
-      </div>
-      <div class="stat-value" id="consultas-pendientes">—</div>
-    </div>
-
-    <div class="stat-card">
-      <div class="stat-header">
-        <h3 class="stat-title">Hospitalizaciones</h3>
-        <div class="stat-icon">🏥</div>
-      </div>
-      <div class="stat-value" id="hospitalizaciones">—</div>
-    </div>
-  </div>
-
-  {{-- FLUJO CLÍNICO UNIFICADO --}}
   <div class="panel-card">
-
     <div class="panel-header">
-      <h3 class="panel-title">Flujo clínico del día</h3>
-
-      <div class="dashboard-panel-actions">
-        <a href="{{ route('citas.index') }}"
-           class="btn-primary">
-          Ver Agenda
-        </a>
+      <div>
+        <h3 class="panel-title">Flujo clínico del día</h3>
+        <p class="panel-texto">Citas de hoy y su estado de atención. Se actualiza solo.</p>
+      </div>
+      <div class="module-actions">
+        <div class="pastillas" id="flujo-filtro">
+          <button type="button" data-estado="" aria-pressed="true">Todas <span></span></button>
+          <button type="button" data-estado="Programada" aria-pressed="false">En espera <span></span></button>
+          <button type="button" data-estado="Completada" aria-pressed="false">Completadas <span></span></button>
+        </div>
+        <a href="{{ route('citas.index') }}" class="btn-primary btn-small"><x-icono n="calendar_month" /> Ver Agenda</a>
       </div>
     </div>
-
-    <div style="overflow-x:auto;">
-      <table class="flujo-table">
-        <thead>
-          <tr>
-            <th>Hora</th>
-            <th>Paciente</th>
-            <th>Propietario</th>
-            <th>Profesional</th>
-            <th>Estado</th>
-          </tr>
-        </thead>
-
-        <tbody id="flujo-diario">
-          <tr>
-            <td colspan="5" class="empty-state">
-              Cargando flujo del día...
-            </td>
-          </tr>
-        </tbody>
-
+    <div class="table-container">
+      <table class="data-table">
+        <thead><tr><th>Hora</th><th>Paciente</th><th>Propietario</th><th>Profesional</th><th>Estado</th><th>Acción</th></tr></thead>
+        <tbody id="flujo-diario"><tr><td colspan="6" class="empty-state">Cargando flujo del día...</td></tr></tbody>
       </table>
     </div>
-
   </div>
 
+  <div class="panels-grid">
+    <div class="panel-card ancho-5">
+      <div class="panel-header">
+        <h3 class="panel-title">Profesionales activos</h3>
+        <a href="{{ route('profesionales.index') }}" class="btn-outline btn-small">Ver todos</a>
+      </div>
+      <div class="lista" id="profesionales-hoy"></div>
+    </div>
+    <div class="panel-card ancho-7">
+      <div class="panel-header">
+        <div>
+          <h3 class="panel-title">Hospitalizaciones activas</h3>
+          <p class="panel-texto">Pacientes internados o en tratamiento.</p>
+        </div>
+        <a href="{{ route('hospitalizaciones.index') }}" class="btn-outline btn-small">Ver todas</a>
+      </div>
+      <div class="lista lista-2" id="hospitalizaciones-activas"></div>
+    </div>
+  </div>
+
+  <h3 class="section-title">Accesos rápidos de recepción</h3>
+  <div class="lista lista-2">
+    @foreach ([
+      ['propietarios.index', 'person_add', 'marca', 'Nuevo Propietario', 'Alta de cliente'],
+      ['mascotas.index', 'pets', 'ambar', 'Registrar Mascota', 'Vincular a propietario'],
+      ['hospitalizaciones.index', 'local_hospital', 'azul', 'Registrar Ingreso', 'Nueva hospitalización'],
+      ['honorarios.honorarios.index', 'payments', 'marca', 'Nuevo Honorario', 'Caja y recibos'],
+    ] as [$ruta, $icono, $tono, $titulo, $texto])
+      <a class="fila" href="{{ route($ruta, ['nueva' => 1]) }}">
+        <span class="stat-icon tono-{{ $tono }}"><x-icono :n="$icono" /></span>
+        <span class="fila-cuerpo"><span class="fila-titulo">{{ $titulo }}</span><span class="panel-texto">{{ $texto }}</span></span>
+      </a>
+    @endforeach
+  </div>
 </section>
-
-<script>
-async function cargarDashboard() {
-  try {
-    const resp = await fetch('/api/dashboard/recepcion?_=' + Date.now(), {
-      headers: {
-        'Accept': 'application/json',
-        'Cache-Control': 'no-cache, no-store',
-        'Pragma': 'no-cache'
-      },
-      cache: 'no-store'
-    });
-
-    if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
-
-    const data = await resp.json();
-
-    // STATS
-    document.getElementById('citas-hoy').textContent = data.citas_hoy ?? 0;
-    document.getElementById('pacientes-nuevos').textContent = data.pacientes_nuevos ?? 0;
-    document.getElementById('consultas-pendientes').textContent = data.consultas_pendientes ?? 0;
-    document.getElementById('hospitalizaciones').textContent = data.hospitalizaciones ?? 0;
-
-    // FLUJO CLÍNICO
-    const tbody = document.getElementById('flujo-diario');
-
-    if (Array.isArray(data.flujo_diario) && data.flujo_diario.length) {
-
-      const estadoClase = e => {
-        const v = (e || '').toLowerCase();
-        if (v === 'completada') return 'status-completed';
-        if (v === 'cancelada')  return 'status-cancelled';
-        return 'status-pending';
-      };
-
-      const estadoLabel = e => {
-        const v = (e || '').toLowerCase();
-        if (v === 'completada') return 'Completada';
-        if (v === 'cancelada')  return 'Cancelada';
-        return 'En espera';
-      };
-
-      tbody.innerHTML = data.flujo_diario.map(item => `
-        <tr class="flujo-row">
-          <td>${item.hora || '-'}</td>
-          <td><strong>${item.paciente || '-'}</strong></td>
-          <td>${item.propietario || '-'}</td>
-          <td>${item.profesional || '-'}</td>
-          <td>
-            <span class="status-badge ${estadoClase(item.estado)}">
-              ${estadoLabel(item.estado)}
-            </span>
-          </td>
-        </tr>
-      `).join('');
-
-    } else {
-      tbody.innerHTML = `
-        <tr>
-          <td colspan="5" class="empty-state">
-            No hay actividad registrada hoy
-          </td>
-        </tr>
-      `;
-    }
-
-  } catch (e) {
-    console.error('Error dashboard:', e);
-  }
-}
-
-document.addEventListener('DOMContentLoaded', function () {
-  cargarDashboard();
-  setInterval(cargarDashboard, 10000);
-});
-</script>
-
 @endsection
+
+@push('scripts')
+<script>window.INICIO = { citas: @json(url('recepcion/citas')), hospitalizaciones: @json(url('recepcion/hospitalizaciones')) };</script>
+<script src="{{ asset('js/recepcion/inicio.js') }}?v={{ filemtime(public_path('js/recepcion/inicio.js')) }}"></script>
+@endpush

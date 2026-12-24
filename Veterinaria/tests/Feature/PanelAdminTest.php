@@ -576,3 +576,75 @@ test('el historial no cuenta como visita una cita futura ni cancelada', function
     $this->actingAs($this->admin)->get('/admin/expedientes')->assertOk()
         ->assertSee('10/01/2026')->assertDontSee('10/02/2026')->assertDontSee('10/01/2030');
 });
+
+test('el historial se abre aunque la mascota solo tenga hospitalizaciones', function () {
+    DB::table('mascota')->insert(['nombre' => 'Luna', 'especie' => 'Gato']);
+    DB::table('hospitalizacion')->insert(['id_mascota' => 1, 'fecha_ingreso' => '2026-01-10 10:00:00', 'estado' => 'Alta']);
+
+    $this->actingAs($this->admin)->getJson('/api/expedientes/1/historial')
+        ->assertOk()->assertJsonCount(1, 'timeline')->assertJsonPath('timeline.0.tipo', 'hospitalizacion');
+});
+
+test('el calendario muestra la semana pedida con sus citas', function () {
+    $this->travelTo('2026-05-13 09:00:00');
+    datosClinicos();
+    DB::table('cita')->delete();
+    foreach (['2026-05-12' => 'Programada', '2026-05-14' => 'Cancelada', '2026-05-20' => 'Programada'] as $fecha => $estado) {
+        DB::table('cita')->insert(['id_mascota' => 1, 'rfc_profesional' => 'RFC1', 'tipo_cita' => 'Consulta', 'fecha' => $fecha, 'horario' => '10:30:00', 'estado' => $estado]);
+    }
+
+    $semana = fn ($url) => $this->get($url)->assertOk()->viewData('citas')->keys()->all();
+    $this->actingAs($this->recepcion);
+    expect($semana('/recepcion/citas/calendario'))->toBe(['2026-05-12 10'])
+        ->and($semana('/recepcion/citas/calendario?semana=2026-05-20'))->toBe(['2026-05-20 10']);
+    $this->actingAs($this->admin)->get('/admin/citas/calendario')->assertOk()->assertSee('/admin/citas?nueva=1', false)->assertDontSee('/recepcion/citas', false);
+});
+
+test('el expediente reúne consultas, recetas y hospitalizaciones', function () {
+    DB::table('propietario')->insert(['id_propietario' => 1, 'nombre' => 'Dueño']);
+    DB::table('mascota')->insert(['id_mascota' => 1, 'id_propietario' => 1, 'nombre' => 'Rocky', 'especie' => 'Perro']);
+    foreach (['2026-01-10' => 11.5, '2026-02-10' => 12.25] as $fecha => $peso) {
+        DB::table('cita')->insert(['id_mascota' => 1, 'rfc_profesional' => 'R', 'tipo_cita' => 'Consulta', 'fecha' => $fecha, 'horario' => '10:00:00', 'estado' => 'Completada', 'peso_mascota' => $peso]);
+    }
+    DB::table('receta')->insert(['id_mascota' => 1, 'medicamento' => 'Amoxicilina', 'fecha' => '2026-03-01']);
+    DB::table('hospitalizacion')->insert(['id_mascota' => 1, 'fecha_ingreso' => '2026-04-01 10:00:00', 'estado' => 'Alta']);
+
+    foreach ([[$this->admin, 'admin'], [$this->recepcion, 'recepcion']] as [$usuario, $prefijo]) {
+        $vista = $this->actingAs($usuario)->get("/$prefijo/expedientes/1")->assertOk()->assertSee('12.25 kg');
+        expect($vista->viewData('eventos')->pluck('tipo')->all())->toBe(['hospitalizacion', 'receta', 'consulta', 'consulta'])
+            ->and($vista->viewData('pesos')->pluck('valor')->all())->toBe([11.5, 12.25]);
+        $this->get("/$prefijo/expedientes/99")->assertNotFound();
+    }
+});
+
+test('el detalle de hospitalización ordena la bitácora de lo más reciente a lo más antiguo', function () {
+    DB::table('propietario')->insert(['id_propietario' => 1, 'nombre' => 'Dueño']);
+    DB::table('mascota')->insert(['id_mascota' => 1, 'id_propietario' => 1, 'nombre' => 'Rocky', 'especie' => 'Perro']);
+    DB::table('hospitalizacion')->insert(['id_mascota' => 1, 'fecha_ingreso' => '2026-04-01 10:00:00', 'estado' => 'Internado', 'observaciones' => 'Llega con fiebre']);
+
+    $this->actingAs($this->recepcion)->putJson('/recepcion/hospitalizaciones/1', ['estado' => 'Internado', 'nuevo_comentario' => '[02/04/2026 09:00] Internado: Come mejor'])->assertOk();
+    $this->putJson('/recepcion/hospitalizaciones/1', ['estado' => 'Alta', 'nuevo_comentario' => '[03/04/2026 12:30] Internado → Alta: Se va a casa', 'fecha_egreso' => now()->format('Y-m-d H:i:s')])->assertOk();
+
+    $notas = $this->get('/recepcion/hospitalizaciones/1')->assertOk()->viewData('bitacora');
+    expect(array_column($notas, 'texto'))->toBe(['Se va a casa', 'Come mejor', 'Llega con fiebre'])
+        ->and(array_column($notas, 'tipo'))->toBe(['estado', 'nota', 'estado']);
+    $this->get('/recepcion/hospitalizaciones/reporte-diario')->assertOk();
+});
+
+test('las cifras de los reportes salen de los registros del período', function () {
+    foreach ([['2026-05-11', 'Consulta', 'Completada'], ['2026-05-11', 'Urgencia', 'Programada'], ['2026-05-12', 'Consulta', 'Cancelada'], ['2026-06-01', 'Consulta', 'Completada']] as [$fecha, $tipo, $estado]) {
+        DB::table('cita')->insert(['id_mascota' => 1, 'rfc_profesional' => 'R', 'tipo_cita' => $tipo, 'fecha' => $fecha, 'horario' => '10:00:00', 'estado' => $estado]);
+    }
+    DB::table('pago_honorario')->insert(['id_honorario' => 1, 'monto' => 750.5, 'fecha_pago' => '2026-05-10 10:00:00']);
+    DB::table('producto')->insert(['nombre' => 'Vacuna', 'categoria' => 'Vacunas', 'stock' => 2, 'stock_minimo' => 5, 'precio' => 10]);
+
+    $url = '/admin/reportes/resumen?desde=2026-05-01&hasta=2026-05-31';
+    $this->actingAs($this->admin)->getJson($url)->assertOk()
+        ->assertJsonPath('consultas.total', 2)
+        ->assertJsonPath('consultas.dias.0', ['dia' => 'Lun', 'general' => 1, 'urgencias' => 1])
+        ->assertJsonPath('finanzas.ingresos', 750.5)
+        ->assertJsonPath('finanzas.meses.4.ingresos', 750.5)
+        ->assertJsonPath('inventario.alertas', 1)
+        ->assertJsonPath('procedimientos', ['Consulta' => 1]);
+    $this->actingAs($this->recepcion)->getJson($url)->assertForbidden();
+});

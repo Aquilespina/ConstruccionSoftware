@@ -8,26 +8,15 @@
   <!-- Fuente + Tailwind (CDN para prototipo; en prod compila con Vite) -->
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600;700&family=Red+Hat+Text:wght@600;700&display=swap" rel="stylesheet">
   <script src="https://cdn.tailwindcss.com"></script>
   <script>
     tailwind.config = {
       theme: {
         extend: {
-          fontFamily: { sans: ['Inter', 'ui-sans-serif', 'system-ui'] },
+          fontFamily: { sans: ['Instrument Sans', 'ui-sans-serif', 'system-ui'] },
           colors: {
-            vet: {
-              50:  '#eefbf7',
-              100: '#d8f6ee',
-              200: '#b1eadc',
-              300: '#84d9c8',
-              400: '#59c7b4',
-              500: '#2bb39d',   /* principal */
-              600: '#1f9382',
-              700: '#197568',
-              800: '#155d55',
-              900: '#0f4640'
-            }
+            vet: { 50: '#F0FDFA', 100: '#CCFBF1', 200: '#99F6E4', 300: '#5EEAD4', 400: '#2DD4BF', 500: '#0D9488', 600: '#0F766E', 700: '#115E59', 800: '#134E4A', 900: '#042F2E' }
           },
           backgroundImage: {
             'paws':
@@ -38,6 +27,7 @@
       }
     }
   </script>
+  <style>h1, h2 { font-family: 'Red Hat Text', 'Instrument Sans', sans-serif; }</style>
   <!-- CSRF token para solicitudes JS si fueran necesarias en esta vista -->
   <meta name="csrf-token" content="{{ csrf_token() }}" />
 </head>
@@ -55,7 +45,7 @@
     <section class="grid w-full max-w-6xl overflow-hidden rounded-3xl bg-white/90 shadow-2xl ring-1 ring-vet-100 backdrop-blur md:grid-cols-[1.05fr_1fr]">
 
       <!-- Panel ilustrado (hero) -->
-      <aside class="relative hidden md:flex flex-col justify-between bg-gradient-to-br from-vet-600 to-emerald-700 p-10 text-white">
+      <aside class="relative hidden md:flex flex-col justify-between bg-gradient-to-br from-vet-600 to-vet-700 p-10 text-white">
         <header class="flex items-center gap-3">
           <span class="inline-flex h-11 w-11 items-center justify-center rounded-2xl bg-white/15 ring-1 ring-white/20">
             <!-- Huella -->
@@ -124,7 +114,7 @@
       </aside>
       <div class="p-6 md:p-10 flex flex-col justify-center">
         <header class="mb-6">
-          <h2 class="text-2xl font-bold text-slate-900">Bienvenido</h2>
+          <h2 class="text-2xl font-bold text-slate-900">Te damos la bienvenida</h2>
           <p class="text-slate-600 mt-1">Inicia sesión para continuar</p>
         </header>
 

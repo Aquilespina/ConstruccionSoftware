@@ -80,12 +80,15 @@ class DashboardController extends Controller
                 ->leftJoin('mascota as m', 'c.id_mascota', '=', 'm.id_mascota')
                 ->leftJoin($propietarioTable . ' as p', 'm.id_propietario', '=', 'p.id_propietario')
                 ->leftJoin('profesional as pr', 'c.rfc_profesional', '=', 'pr.rfc')
-                ->selectRaw("c.$timeColumn as hora, m.nombre as paciente, $propietarioNameSql, pr.nombre as profesional, c.tipo_cita, c.estado")
+                ->selectRaw("c.id_cita, c.$timeColumn as hora, m.nombre as paciente, m.especie, $propietarioNameSql, p.telefono, pr.nombre as profesional, c.tipo_cita, c.estado")
                 ->whereDate('c.fecha', $hoy->toDateString())
                 ->orderBy('c.' . $timeColumn)
                 ->limit(30)
                 ->get()
                 ->map(fn ($c) => [
+                    'id_cita'     => $c->id_cita,
+                    'especie'     => $c->especie,
+                    'telefono'    => $c->telefono,
                     'hora'        => substr((string) ($c->hora ?? ''), 0, 5),
                     'paciente'    => $c->paciente ?? '-',
                     'propietario' => $c->propietario ?? '-',
@@ -99,7 +102,28 @@ class DashboardController extends Controller
             report($e);
         }
 
+        $activas = DB::table('hospitalizacion as h')
+            ->join('mascota as m', 'h.id_mascota', '=', 'm.id_mascota')
+            ->join($propietarioTable.' as p', 'm.id_propietario', '=', 'p.id_propietario')
+            ->whereIn('h.estado', ['Internado', 'Tratamiento'])
+            ->orderByDesc('h.fecha_ingreso')->limit(4)
+            ->get(['h.id_hospitalizacion as id', 'h.estado', 'h.fecha_ingreso', 'm.nombre as paciente', 'm.especie', 'p.nombre as propietario'])
+            ->map(fn ($h) => [...(array) $h, 'fecha_ingreso' => Carbon::parse($h->fecha_ingreso)->format('d/m/Y')]);
+
+        $citasPorProfesional = DB::table('cita')->whereDate('fecha', $hoy->toDateString())->where('estado', 'Programada')
+            ->selectRaw('rfc_profesional, COUNT(*) as total')->groupBy('rfc_profesional')->pluck('total', 'rfc_profesional');
+        $profesionales = DB::table('profesional')->where('activo', 1)->orderBy('nombre')->limit(6)
+            ->get(['rfc', 'nombre', 'especialidad', 'turno'])
+            ->map(fn ($p) => [
+                'nombre' => $p->nombre,
+                'detalle' => implode(' · ', array_filter([$p->especialidad, $p->turno])),
+                'citas' => (int) ($citasPorProfesional[$p->rfc] ?? 0),
+            ]);
+
         return response()->json([
+            'en_espera' => (int) $citasPorProfesional->sum(),
+            'hospitalizaciones_activas' => $activas,
+            'profesionales' => $profesionales,
             'citas_hoy' => $citasHoy,
             'pacientes_nuevos' => $pacientesNuevos,
             'consultas_pendientes' => $consultasPendientes,

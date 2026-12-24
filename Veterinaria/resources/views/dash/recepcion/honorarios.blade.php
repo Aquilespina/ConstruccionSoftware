@@ -6,60 +6,22 @@
 @endpush
 @section('content')
 <section id="mod-honorarios" class="module active">
-    <div class="module-header">
-        <h2 class="module-title">Gestión de Honorarios</h2>
-        <div class="module-actions">
-            <button class="btn-primary" id="btn-nuevo-honorario">
-                <span class="btn-icon">+</span>
-                Nuevo Honorario
-            </button>
-            <a href="{{ route('honorarios.honorarios.reporte') }}" class="btn-secondary">
-                <span class="btn-icon">📊</span>
-                Reporte General
-            </a>
-        </div>
-    </div>
+  <x-encabezado titulo="Gestión de Honorarios" texto="Control de cobros, abonos parciales y saldos pendientes.">
+    <button type="button" class="btn-primary" id="btn-nuevo-honorario"><x-icono n="add_circle" /> Nuevo Honorario</button>
+    <a href="{{ route('honorarios.honorarios.reporte') }}" class="btn-outline"><x-icono n="bar_chart" /> Reporte General</a>
+  </x-encabezado>
 
-    <div class="stats-grid">
-        <div class="stat-card">
-            <div class="stat-header">
-                <h3 class="stat-title">Total Pendiente</h3>
-                <div class="stat-icon icon-orange">💰</div>
-            </div>
-            <div class="stat-value">${{ number_format($honorarios->where('estado', 'Pendiente')->sum('saldo_pendiente'), 2) }}</div>
-            <div class="stat-change">{{ $honorarios->where('estado', 'Pendiente')->count() }} honorarios</div>
-        </div>
-        <div class="stat-card">
-            <div class="stat-header">
-                <h3 class="stat-title">Pagado este Mes</h3>
-                <div class="stat-icon icon-green">✅</div>
-            </div>
-            <div class="stat-value">${{ number_format($honorarios->where('estado', 'Pagado')->sum('total_pagado'), 2) }}</div>
-            <div class="stat-change">{{ $honorarios->where('estado', 'Pagado')->count() }} completados</div>
-        </div>
-        <div class="stat-card">
-            <div class="stat-header">
-                <h3 class="stat-title">Pagos Parciales</h3>
-                <div class="stat-icon icon-blue">📊</div>
-            </div>
-            <div class="stat-value">${{ number_format($honorarios->where('estado', 'Parcial')->sum('total_pagado'), 2) }}</div>
-            <div class="stat-change">{{ $honorarios->where('estado', 'Parcial')->count() }} en proceso</div>
-        </div>
-        <div class="stat-card">
-            <div class="stat-header">
-                <h3 class="stat-title">Total Honorarios</h3>
-                <div class="stat-icon icon-purple">📋</div>
-            </div>
-            <div class="stat-value">{{ $honorarios->count() }}</div>
-            <div class="stat-change">Total registrados</div>
-        </div>
-    </div>
+  <div class="stats-grid">
+    <x-indicador titulo="Total pendiente" icono="payments" tono="ambar" :valor="'$'.number_format($indicadores['pendiente'], 2)" :nota="$indicadores['porCobrar'].' con saldo por cobrar'" />
+    <x-indicador titulo="Cobrado este mes" icono="check_circle" :valor="'$'.number_format($indicadores['cobradoMes'], 2)" nota="Pagos recibidos" />
+    <x-indicador titulo="Pagos parciales" icono="account_balance_wallet" tono="azul" :valor="'$'.number_format($indicadores['parciales'], 2)" :nota="$indicadores['enProceso'].' en proceso'" />
+    <x-indicador titulo="Total honorarios" icono="receipt_long" :valor="$honorarios->count()" nota="Registrados en caja" />
+  </div>
 
     <div class="filters-bar">
         <div class="search-filter">
             <div class="search-wrapper">
-                <span class="search-icon">🔍</span>
-                <input type="text" placeholder="Buscar honorario..." class="search-input" id="search-honorarios">
+                <input type="text" placeholder="Buscar folio, mascota o propietario..." class="search-input" id="search-honorarios">
             </div>
         </div>
         <div class="filter-actions">
@@ -79,81 +41,37 @@
     </div>
 
     <div class="table-container">
-        @if($honorarios->count() > 0)
-            <table class="data-table">
-                <thead>
-                    <tr>
-                        <th>ID</th>
-                        <th>Mascota</th>
-                        <th>Propietario</th>
-                        <th>Fecha Ingreso</th>
-                        <th>Subtotal</th>
-                        <th>Pagado</th>
-                        <th>Saldo</th>
-                        <th>Estado</th>
-                        <th>Acciones</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    @foreach($honorarios as $honorario)
-                        <tr data-id="{{ $honorario->id_honorario }}"
-                            data-mascota="{{ $honorario->id_mascota }}"
-                            data-estado="{{ $honorario->estado }}"
-                            data-texto="{{ strtolower($honorario->id_honorario . ' ' . $honorario->mascota_nombre . ' ' . $honorario->propietario_nombre) }}">
-                            <td>{{ $honorario->id_honorario }}</td>
-                            <td>
-                                <div class="pet-info">
-                                    <div class="pet-avatar">🐾</div>
-                                    <div class="pet-details">
-                                        <strong>{{ $honorario->mascota_nombre }}</strong>
-                                        <small>{{ $honorario->especie }}</small>
-                                    </div>
-                                </div>
-                            </td>
-                            <td>{{ $honorario->propietario_nombre }}</td>
-                            <td>{{ $honorario->fecha_ingreso ? \Carbon\Carbon::parse($honorario->fecha_ingreso)->format('d/m/Y') : '—' }}</td>
-                            <td>${{ number_format($honorario->subtotal, 2) }}</td>
-                            <td class="total-pagado">${{ number_format($honorario->total_pagado, 2) }}</td>
-                            <td class="saldo-pendiente">${{ number_format($honorario->saldo_pendiente, 2) }}</td>
-                            <td>
-                                <span class="status-badge status-{{ strtolower($honorario->estado) }}">
-                                    {{ $honorario->estado }}
-                                </span>
-                            </td>
-                            <td>
-                                <div class="action-buttons">
-                                    <a href="{{ route('honorarios.honorarios.show', $honorario->id_honorario) }}" 
-                                       class="btn-outline btn-small">Ver</a>
-                                    @if($honorario->estado !== 'Pagado')
-                                        <button class="btn-secondary btn-small" 
-                                                onclick="editarHonorario({{ $honorario->id_honorario }})">
-                                            Editar
-                                        </button>
-                                        <button class="btn-primary btn-small" 
-                                                onclick="abrirModalPago({{ $honorario->id_honorario }})">
-                                            Pagar
-                                        </button>
-                                    @endif
-                                    <a href="{{ route('honorarios.honorarios.pdf', $honorario->id_honorario) }}" 
-                                       class="btn-secondary btn-small" target="_blank">PDF</a>
-                                </div>
-                            </td>
-                        </tr>
-                    @endforeach
-                    <tr id="fila-sin-resultados" style="display:none;">
-                        <td colspan="9" style="text-align:center; padding:30px; color:#94a3b8;">
-                            No se encontraron honorarios con los filtros seleccionados.
-                        </td>
-                    </tr>
-                </tbody>
-            </table>
-        @else
-            <div class="empty-state">
-                <div class="empty-state-icon">💰</div>
-                <h3>No hay honorarios registrados</h3>
-                <p>Registra el primer honorario haciendo clic en el botón "Nuevo Honorario".</p>
-            </div>
-        @endif
+      <table class="data-table">
+        <thead><tr><th>Folio</th><th>Paciente y propietario</th><th>Fecha</th><th class="num">Subtotal</th><th class="num">Pagado</th><th class="num">Saldo</th><th>Estado</th><th>Acciones</th></tr></thead>
+        <tbody>
+          @foreach ($honorarios as $honorario)
+            <tr data-id="{{ $honorario->id_honorario }}" data-mascota="{{ $honorario->id_mascota }}" data-estado="{{ $honorario->estado }}"
+                data-texto="{{ mb_strtolower($honorario->id_honorario.' '.$honorario->mascota_nombre.' '.$honorario->propietario_nombre) }}">
+              <td class="dato">#{{ $honorario->id_honorario }}</td>
+              <td><span class="dato">{{ $honorario->mascota_nombre }}</span> <small>· {{ $honorario->especie }}</small><br><small>{{ $honorario->propietario_nombre }}</small></td>
+              <td>{{ $honorario->fecha_ingreso ? \Carbon\Carbon::parse($honorario->fecha_ingreso)->format('d/m/Y') : '—' }}</td>
+              <td class="num">${{ number_format($honorario->subtotal, 2) }}</td>
+              <td class="num total-pagado">${{ number_format($honorario->total_pagado, 2) }}</td>
+              <td class="num saldo-pendiente"><strong>${{ number_format($honorario->saldo_pendiente, 2) }}</strong></td>
+              <td><span class="status-badge status-{{ strtolower($honorario->estado) }}">{{ $honorario->estado }}</span></td>
+              <td>
+                <div class="action-buttons">
+                  @if ($honorario->estado !== 'Pagado')
+                    <button type="button" class="btn-primary" onclick="abrirModalPago({{ $honorario->id_honorario }})">Cobrar</button>
+                    <button type="button" class="btn-secondary" onclick="editarHonorario({{ $honorario->id_honorario }})">Editar</button>
+                  @else
+                    <a class="btn-secondary" href="{{ route('honorarios.honorarios.pdf', $honorario->id_honorario) }}" target="_blank"><x-icono n="download" /> Recibo</a>
+                  @endif
+                  <a class="btn-outline" href="{{ route('honorarios.honorarios.show', $honorario->id_honorario) }}">Ver</a>
+                </div>
+              </td>
+            </tr>
+          @endforeach
+          <tr id="fila-sin-resultados" @if ($honorarios->isNotEmpty()) style="display:none;" @endif>
+            <td colspan="8" class="empty-state">{{ $honorarios->isEmpty() ? 'Aún no hay honorarios. Usa «Nuevo Honorario» para registrar el primero.' : 'No hay honorarios que coincidan con los filtros.' }}</td>
+          </tr>
+        </tbody>
+      </table>
     </div>
 
     <!-- Modal para nuevo honorario -->

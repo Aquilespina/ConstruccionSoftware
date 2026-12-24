@@ -29,6 +29,7 @@ Route::patch('/inventario/{id}/estado', [InventarioController::class, 'cambiarEs
 
 Route::put('/configuracion', [ConfiguracionController::class, 'update'])->name('configuracion');
 
+Route::get('/reportes/resumen', [ReporteController::class, 'resumen'])->name('reportes.resumen');
 Route::get('/reportes/{reporte}', [ReporteController::class, 'descargar'])
     ->whereIn('reporte', ['consultas', 'procedimientos', 'financiero', 'medicos', 'inventario', 'usuarios', 'mascotas'])
     ->name('reportes');

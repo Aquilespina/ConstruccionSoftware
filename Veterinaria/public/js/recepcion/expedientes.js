@@ -93,7 +93,20 @@
                 { headers: fetchHeaders() }
             );
             if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
-            const { mascota, timeline } = await resp.json();
+
+            // El servidor debe responder JSON. Si devuelve HTML/Blade (p. ej. por
+            // una mala configuración del hosting que sirve la vista sin compilar),
+            // damos un error claro en vez del críptico "Unexpected token '@'".
+            const contentType = resp.headers.get('content-type') || '';
+            const texto = await resp.text();
+            const inicio = texto.trim().slice(0, 1);
+            if (!contentType.includes('application/json') && (inicio === '<' || inicio === '@')) {
+                throw new Error(
+                    'El servidor devolvió una página/plantilla en lugar de JSON. ' +
+                    'Revisa la configuración del hosting (la ruta /api no está llegando a Laravel).'
+                );
+            }
+            const { mascota, timeline } = JSON.parse(texto);
 
             titulo.textContent = `Historial — ${mascota.nombre}`;
 

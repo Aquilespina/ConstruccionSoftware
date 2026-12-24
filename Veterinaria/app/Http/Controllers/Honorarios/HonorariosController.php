@@ -30,6 +30,14 @@ class HonorariosController extends Controller
 
         return view('dash.recepcion.honorarios', [
             'honorarios' => $honorarios,
+            'indicadores' => [
+                'pendiente' => (float) $honorarios->sum('saldo_pendiente'),
+                'porCobrar' => $honorarios->where('saldo_pendiente', '>', 0)->count(),
+                'cobradoMes' => (float) DB::table('pago_honorario')
+                    ->whereBetween('fecha_pago', [now()->startOfMonth(), now()->endOfMonth()])->sum('monto'),
+                'parciales' => (float) $honorarios->where('estado', 'Parcial')->sum('total_pagado'),
+                'enProceso' => $honorarios->where('estado', 'Parcial')->count(),
+            ],
             'mascotas' => Mascota::getMascotasConPropietarios(),
             'hospitalizaciones' => $this->getHospitalizacionesActivas(),
         ]);

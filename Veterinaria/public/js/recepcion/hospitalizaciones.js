@@ -93,71 +93,9 @@ async function guardarHospitalizacion() {
     }
 }
 
-// ── Modal Ver ──────────────────────────────────────────────────────────
-async function verHospitalizacion(id) {
-    try {
-        const res  = await fetch(`/recepcion/hospitalizaciones/${id}`, {
-            headers: { Accept: 'application/json', 'X-Requested-With': 'XMLHttpRequest', 'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]')?.content ?? '' }
-        });
-        const data = await window.leerRespuesta(res);
-
-        const h = data.hospitalizacion;
-        const fmt = dt => dt ? new Date(dt).toLocaleString('es-MX', { day:'2-digit', month:'2-digit', year:'numeric', hour:'2-digit', minute:'2-digit' }) : '—';
-
-        document.getElementById('ver-hosp-body').innerHTML = `
-            <div style="display:grid; grid-template-columns:1fr 1fr; gap:14px 20px; font-size:13px;">
-                <div>
-                    <div style="font-size:11px; color:#64748b; text-transform:uppercase; margin-bottom:2px;">Mascota</div>
-                    <div style="font-weight:600; color:#1e293b;">${esc(h.mascota_nombre)}</div>
-                    <div style="font-size:11px; color:#94a3b8;">${esc(h.especie ?? '')}${h.raza ? ' · ' + esc(h.raza) : ''}</div>
-                </div>
-                <div>
-                    <div style="font-size:11px; color:#64748b; text-transform:uppercase; margin-bottom:2px;">Propietario</div>
-                    <div style="font-weight:600; color:#1e293b;">${esc(h.propietario_nombre)}</div>
-                    <div style="font-size:11px; color:#94a3b8;">${esc(h.propietario_telefono ?? '—')}</div>
-                </div>
-                <div>
-                    <div style="font-size:11px; color:#64748b; text-transform:uppercase; margin-bottom:2px;">Fecha de Ingreso</div>
-                    <div style="font-weight:600;">${fmt(h.fecha_ingreso)}</div>
-                </div>
-                <div>
-                    <div style="font-size:11px; color:#64748b; text-transform:uppercase; margin-bottom:2px;">Fecha de Egreso</div>
-                    <div style="font-weight:600;">${fmt(h.fecha_egreso)}</div>
-                </div>
-                <div>
-                    <div style="font-size:11px; color:#64748b; text-transform:uppercase; margin-bottom:2px;">Estado</div>
-                    <span style="display:inline-block; padding:3px 10px; border-radius:999px; font-size:11px; font-weight:700;
-                        background:${h.estado==='Alta'?'#dcfce7':h.estado==='Internado'?'#fee2e2':'#fef9c3'};
-                        color:${h.estado==='Alta'?'#166534':h.estado==='Internado'?'#991b1b':'#854d0e'};">
-                        ${esc(h.estado)}
-                    </span>
-                </div>
-                <div>
-                    <div style="font-size:11px; color:#64748b; text-transform:uppercase; margin-bottom:2px;">ID</div>
-                    <div style="font-weight:600;">#${h.id_hospitalizacion}</div>
-                </div>
-            </div>
-            <div style="margin-top:16px;">
-                <div style="font-size:11px; color:#64748b; text-transform:uppercase; margin-bottom:4px;">Observaciones</div>
-                <div style="background:#f8fafc; border:1px solid #e2e8f0; border-radius:6px; padding:10px 12px; font-size:13px; color:#334155; white-space:pre-wrap; min-height:60px;">
-                    ${esc(h.observaciones ?? '—')}
-                </div>
-            </div>`;
-
-        document.getElementById('modal-ver-hospitalizacion').style.display = 'flex';
-        document.body.style.overflow = 'hidden';
-    } catch (e) {
-        mostrarAlerta(e.message, 'error');
-    }
-};
-
-function cerrarModalVer() {
-    document.getElementById('modal-ver-hospitalizacion').style.display = 'none';
-    document.body.style.overflow = 'auto';
-}
-
 // ── Modal Editar ───────────────────────────────────────────────────────
-async function editarHospitalizacion(id) {
+// Con «estado» la ventana se abre con ese estado ya elegido (botón «Dar alta»)
+async function editarHospitalizacion(id, estado = null) {
     try {
         const res  = await fetch(`/recepcion/hospitalizaciones/${id}/editar`, {
             headers: { Accept: 'application/json', 'X-Requested-With': 'XMLHttpRequest', 'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]')?.content ?? '' }
@@ -169,7 +107,7 @@ async function editarHospitalizacion(id) {
         document.getElementById('editar-hosp-id').value         = h.id_hospitalizacion;
         document.getElementById('editar-estado-anterior').value = h.estado;
         document.getElementById('editar-mascota-display').value = h.mascota_nombre + ' — ' + h.propietario_nombre;
-        document.getElementById('editar-estado').value          = h.estado;
+        document.getElementById('editar-estado').value          = estado || h.estado;
         document.getElementById('editar-nuevo-comentario').value = '';
 
         // Mostrar historial existente
@@ -280,12 +218,6 @@ async function guardarEdicionHospitalizacion() {
 }
 
 // ── Utilidades ─────────────────────────────────────────────────────────
-function esc(str) {
-    const d = document.createElement('div');
-    d.appendChild(document.createTextNode(String(str ?? '')));
-    return d.innerHTML;
-}
-
 function mostrarAlerta(mensaje, tipo) {
     window.avisar(mensaje, tipo);
 }
