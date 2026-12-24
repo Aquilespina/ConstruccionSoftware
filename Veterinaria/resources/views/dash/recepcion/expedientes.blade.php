@@ -71,7 +71,7 @@
           </div>
           <div class="detail-item">
             <span class="detail-label">Estado</span>
-            <span class="detail-value {{ $estado === 'activo' ? 'status-active' : 'status-inactive' }}">
+            <span class="status-badge {{ $estado === 'activo' ? 'status-active' : 'status-inactive' }}">
               {{ ucfirst($estado) }}
             </span>
           </div>

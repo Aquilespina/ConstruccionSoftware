@@ -4,10 +4,9 @@
             <h2 class="module-title">Gestión de Mascotas</h2>
             <div class="module-actions">
               <button type="button" class="btn-primary" id="nuevaMascota">Nueva Mascota</button>
-              <a class="btn-outline" data-reporte="mascotas" href="#">Exportar</a>
+              <a class="btn-secondary" data-reporte="mascotas" href="#">Exportar</a>
             </div>
           </div>
-          <div class="mensajes"></div>
           <form id="mascotaForm" class="form-section" hidden>
             <h3 class="form-section-title" id="mascotaTitulo">Nueva Mascota</h3>
             <div class="form-row">
@@ -41,14 +40,14 @@
               <textarea id="mascHistorial" name="historial_medico" class="form-control" rows="3" maxlength="2000"></textarea></div>
             <div class="form-actions">
               <button type="submit" class="btn-primary">Guardar</button>
-              <button type="button" class="btn-outline" data-ocultar="mascotaForm">Cancelar</button>
+              <button type="button" class="btn-secondary" data-ocultar="mascotaForm">Cancelar</button>
             </div>
           </form>
           <div id="mascotaDetalle" class="form-section" hidden>
             <h3 class="form-section-title" id="detalleTitulo"></h3>
             <dl id="detalleDatos" class="detalle"></dl>
             <div class="form-actions">
-              <button type="button" class="btn-outline" id="cerrarDetalle">Cerrar</button>
+              <button type="button" class="btn-secondary" id="cerrarDetalle">Cerrar</button>
             </div>
           </div>
           <div class="filtros">

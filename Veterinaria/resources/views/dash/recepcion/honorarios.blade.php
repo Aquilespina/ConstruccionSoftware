@@ -116,7 +116,7 @@
                             <td class="total-pagado">${{ number_format($honorario->total_pagado, 2) }}</td>
                             <td class="saldo-pendiente">${{ number_format($honorario->saldo_pendiente, 2) }}</td>
                             <td>
-                                <span class="status-badge estado-badge status-{{ strtolower($honorario->estado) }}">
+                                <span class="status-badge status-{{ strtolower($honorario->estado) }}">
                                     {{ $honorario->estado }}
                                 </span>
                             </td>
@@ -125,17 +125,17 @@
                                     <a href="{{ route('honorarios.honorarios.show', $honorario->id_honorario) }}" 
                                        class="btn-outline btn-small">Ver</a>
                                     @if($honorario->estado !== 'Pagado')
-                                        <button class="btn-outline btn-small" 
+                                        <button class="btn-secondary btn-small" 
                                                 onclick="editarHonorario({{ $honorario->id_honorario }})">
                                             Editar
                                         </button>
-                                        <button class="btn-outline btn-small" 
+                                        <button class="btn-primary btn-small" 
                                                 onclick="abrirModalPago({{ $honorario->id_honorario }})">
                                             Pagar
                                         </button>
                                     @endif
                                     <a href="{{ route('honorarios.honorarios.pdf', $honorario->id_honorario) }}" 
-                                       class="btn-outline btn-small" target="_blank">PDF</a>
+                                       class="btn-secondary btn-small" target="_blank">PDF</a>
                                 </div>
                             </td>
                         </tr>

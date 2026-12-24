@@ -73,7 +73,7 @@
           <td>{{ $propietario->correo_electronico ?? 'N/A' }}</td>
           <td>{{ $propietario->direccion ?? 'N/A' }}</td>
           <td>
-            <span class="estado-badge {{ $propietario->estado ? 'estado-activo' : 'estado-inactivo' }}">
+            <span class="status-badge {{ $propietario->estado ? 'status-active' : 'status-inactive' }}">
               {{ $propietario->estado ? 'Activo' : 'Inactivo' }}
             </span>
           </td>

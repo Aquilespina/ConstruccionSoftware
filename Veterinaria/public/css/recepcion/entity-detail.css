@@ -1,19 +1,4 @@
-.btn-danger {
-  background-color: var(--danger, #ef4444);
-  color: white;
-  border: 1px solid var(--danger, #ef4444);
-  border-radius: 0.5rem;
-  padding: 0.625rem 1rem;
-  font-weight: 500;
-  cursor: pointer;
-  transition: all 0.2s;
-  font-size: 0.875rem;
-}
 
-.btn-danger:hover {
-  background-color: #dc2626;
-  border-color: #dc2626;
-}
 
 .modal-detail-content {
   max-width: 880px;

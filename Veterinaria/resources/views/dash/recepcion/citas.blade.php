@@ -117,16 +117,16 @@
                     @php
                         $statusClass = [
                             'Programada' => 'status-pending',
-                            'Completada' => 'status-confirmed',
+                            'Completada' => 'status-completed',
                             'Cancelada' => 'status-cancelled'
                         ][$cita->estado] ?? 'status-pending';
                     @endphp
                     <span class="status-badge {{ $statusClass }}">{{ $cita->estado }}</span>
-                    <button type="button" class="btn-action btn-view" onclick="verCita({{ $cita->id_cita }})">Ver</button>
-                    <button type="button" class="btn-action btn-edit" onclick="editarCita({{ $cita->id_cita }})">Editar</button>
+                    <button type="button" class="btn-outline btn-small" onclick="verCita({{ $cita->id_cita }})">Ver</button>
+                    <button type="button" class="btn-secondary btn-small" onclick="editarCita({{ $cita->id_cita }})">Editar</button>
                     @if($cita->estado === 'Programada')
-                    <button type="button" class="btn-action btn-complete" onclick="completarCita({{ $cita->id_cita }})">Completar</button>
-                    <button type="button" class="btn-action btn-cancel" onclick="cancelarCita({{ $cita->id_cita }})">Cancelar</button>
+                    <button type="button" class="btn-primary btn-small" onclick="completarCita({{ $cita->id_cita }})">Completar</button>
+                    <button type="button" class="btn-danger btn-small" onclick="cancelarCita({{ $cita->id_cita }})">Cancelar</button>
                     @endif
                 </div>
             </div>
@@ -155,13 +155,13 @@
                     @php
                         $statusClass = [
                             'Programada' => 'status-pending',
-                            'Completada' => 'status-confirmed',
+                            'Completada' => 'status-completed',
                             'Cancelada' => 'status-cancelled'
                         ][$cita->estado] ?? 'status-pending';
                     @endphp
                     <span class="status-badge {{ $statusClass }}">{{ $cita->estado }}</span>
-                    <button type="button" class="btn-action btn-view" onclick="verCita({{ $cita->id_cita }})">Ver</button>
-                    <button type="button" class="btn-action btn-edit" onclick="editarCita({{ $cita->id_cita }})">Editar</button>
+                    <button type="button" class="btn-outline btn-small" onclick="verCita({{ $cita->id_cita }})">Ver</button>
+                    <button type="button" class="btn-secondary btn-small" onclick="editarCita({{ $cita->id_cita }})">Editar</button>
                 </div>
             </div>
             @empty
@@ -180,9 +180,9 @@
                     <div class="cita-medico">{{ $cita->nombre_medico ?? ($cita->profesional->nombre ?? '—') }}</div>
                 </div>
                 <div class="cita-actions">
-                    <span class="status-badge">{{ $cita->estado }}</span>
-                    <button type="button" class="btn-action btn-view" onclick="verCita({{ $cita->id_cita }})">Ver</button>
-                    <button type="button" class="btn-action btn-edit" onclick="editarCita({{ $cita->id_cita }})">Editar</button>
+                    <span class="status-badge {{ ['Completada' => 'status-completed', 'Cancelada' => 'status-cancelled'][$cita->estado] ?? 'status-pending' }}">{{ $cita->estado }}</span>
+                    <button type="button" class="btn-outline btn-small" onclick="verCita({{ $cita->id_cita }})">Ver</button>
+                    <button type="button" class="btn-secondary btn-small" onclick="editarCita({{ $cita->id_cita }})">Editar</button>
                 </div>
             </div>
             @empty
@@ -201,9 +201,9 @@
                     <div class="cita-medico">{{ $cita->nombre_medico ?? ($cita->profesional->nombre ?? '—') }}</div>
                 </div>
                 <div class="cita-actions">
-                    <span class="status-badge">{{ $cita->estado }}</span>
-                    <button type="button" class="btn-action btn-view" onclick="verCita({{ $cita->id_cita }})">Ver</button>
-                    <button type="button" class="btn-action btn-edit" onclick="editarCita({{ $cita->id_cita }})">Editar</button>
+                    <span class="status-badge {{ ['Completada' => 'status-completed', 'Cancelada' => 'status-cancelled'][$cita->estado] ?? 'status-pending' }}">{{ $cita->estado }}</span>
+                    <button type="button" class="btn-outline btn-small" onclick="verCita({{ $cita->id_cita }})">Ver</button>
+                    <button type="button" class="btn-secondary btn-small" onclick="editarCita({{ $cita->id_cita }})">Editar</button>
                 </div>
             </div>
             @empty
@@ -343,7 +343,7 @@
                 </form>
             </div>
             <div class="modal-footer modal-footer-cita">
-                <button type="button" id="btn-eliminar-cita" class="btn-danger-outline" style="display: none;" onclick="eliminarCita()">Eliminar</button>
+                <button type="button" id="btn-eliminar-cita" class="btn-danger" style="display: none;" onclick="eliminarCita()">Eliminar</button>
                 <div class="modal-footer-actions">
                     <button type="button" class="btn-secondary" onclick="cerrarModalCita()">Cancelar</button>
                     <button type="button" class="btn-primary" id="btn-guardar-cita" onclick="guardarCita()">Guardar Cita</button>

@@ -8,34 +8,6 @@
     gap: 10px;
   }
 
-  .dashboard-action-btn {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    padding: 9px 14px;
-    border-radius: 999px;
-    font-weight: 600;
-    text-decoration: none;
-    transition: transform 0.2s ease, box-shadow 0.2s ease, background-color 0.2s ease;
-    border: 1px solid transparent;
-    white-space: nowrap;
-  }
-
-  .dashboard-action-btn:hover {
-    transform: translateY(-1px);
-  }
-
-  .dashboard-action-btn-primary {
-    background: linear-gradient(135deg, var(--primary), var(--primary-dark));
-    color: #fff;
-  }
-
-  .dashboard-action-btn-secondary {
-    background: #ffffff;
-    color: #0f172a;
-    border-color: #cbd5e1;
-  }
-
   .panel-card {
     background: #ffffff;
     border-radius: 10px;
@@ -84,17 +56,6 @@
   .flujo-row:hover {
     background: #f8fafc;
   }
-
-  .status-badge {
-    padding: 6px 10px;
-    border-radius: 999px;
-    font-size: 0.78rem;
-    font-weight: 700;
-  }
-
-  .status-completed  { background:#d1fae5; color:#065f46; }
-  .status-cancelled  { background:#fee2e2; color:#991b1b; }
-  .status-pending    { background:#fff7ed; color:#92400e; }
 
   .empty-state {
     text-align: center;
@@ -160,7 +121,7 @@
 
       <div class="dashboard-panel-actions">
         <a href="{{ route('citas.index') }}"
-           class="dashboard-action-btn dashboard-action-btn-primary">
+           class="btn-primary">
           Ver Agenda
         </a>
       </div>

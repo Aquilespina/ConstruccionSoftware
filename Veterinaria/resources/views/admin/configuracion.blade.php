@@ -1,7 +1,6 @@
         <!-- Configuración Module -->
         <section id="mod-configuracion" class="module">
           <div class="module-header"><h2 class="module-title">Configuración del Sistema</h2></div>
-          <div class="mensajes"></div>
           <form id="configuracionForm" action="{{ route('admin.configuracion') }}">
             <div class="form-section">
               <h3 class="form-section-title">Datos de la clínica</h3>
@@ -39,7 +38,7 @@
             </div>
             <div class="form-actions">
               <button type="submit" class="btn-primary">Guardar Cambios</button>
-              <button type="reset" class="btn-outline">Restablecer</button>
+              <button type="reset" class="btn-secondary">Restablecer</button>
             </div>
           </form>
         </section>

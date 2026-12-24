@@ -22,16 +22,6 @@ window.panelApi = {
 
     escapar: (texto) => window.escaparHtml(texto),
 
-    mensaje(contenedor, texto, tipo) {
-        const alerta = document.createElement('div');
-        alerta.className = `alert ${tipo === 'success' ? 'alert-success' : 'alert-error'}`;
-        alerta.setAttribute('role', 'alert');
-        alerta.textContent = texto;
-        contenedor.replaceChildren(alerta);
-        alerta.scrollIntoView({ behavior: 'smooth', block: 'center' });
-        setTimeout(() => alerta.remove(), 8000);
-    },
-
     moneda(valor) {
         return Number(valor).toLocaleString('es-MX', { style: 'currency', currency: 'MXN' });
     },

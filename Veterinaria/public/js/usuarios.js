@@ -58,7 +58,7 @@ class UserManager {
                     <td>${e(this.formatearFecha(u.created_at))}</td>
                     <td><span class="status-badge ${activo ? 'status-active' : 'status-inactive'}">${activo ? 'Activo' : 'Inactivo'}</span></td>
                     <td>
-                        <button type="button" class="btn-outline" data-accion="editar" data-id="${id}">Editar</button>
+                        <button type="button" class="btn-secondary" data-accion="editar" data-id="${id}">Editar</button>
                         <button type="button" class="${activo ? 'btn-danger' : 'btn-outline'}" data-accion="estado" data-id="${id}">${activo ? 'Desactivar' : 'Activar'}</button>
                     </td>
                 </tr>`;
@@ -137,7 +137,7 @@ class UserManager {
     }
 
     mostrarMensaje(mensaje, tipo) {
-        window.panelApi.mensaje(document.getElementById('messageContainer'), mensaje, tipo);
+        window.avisar(mensaje, tipo);
     }
 
     iniciales(nombre) {

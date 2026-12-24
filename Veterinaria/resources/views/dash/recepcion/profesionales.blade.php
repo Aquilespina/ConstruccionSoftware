@@ -103,62 +103,6 @@
     }
 
     /* Botones */
-    .btn-primary {
-      background-color: var(--primary);
-      color: white;
-      border: none;
-      border-radius: 0.5rem;
-      padding: 0.625rem 1rem;
-      font-weight: 500;
-      cursor: pointer;
-      transition: all 0.2s;
-      display: flex;
-      align-items: center;
-      gap: 0.5rem;
-      font-size: 0.875rem;
-    }
-
-    .btn-primary:hover {
-      background-color: var(--primary-dark);
-      box-shadow: var(--shadow-md);
-    }
-
-    .btn-secondary {
-      background-color: white;
-      color: var(--gray-700);
-      border: 1px solid var(--gray-300);
-      border-radius: 0.5rem;
-      padding: 0.625rem 1rem;
-      font-weight: 500;
-      cursor: pointer;
-      transition: all 0.2s;
-      display: flex;
-      align-items: center;
-      gap: 0.5rem;
-      font-size: 0.875rem;
-    }
-
-    .btn-secondary:hover {
-      background-color: var(--gray-100);
-      box-shadow: var(--shadow);
-    }
-
-    .btn-outline {
-      background-color: transparent;
-      color: var(--primary);
-      border: 1px solid var(--primary);
-      border-radius: 0.375rem;
-      padding: 0.375rem 0.75rem;
-      font-weight: 500;
-      cursor: pointer;
-      transition: all 0.2s;
-      font-size: 0.75rem;
-    }
-
-    .btn-outline:hover {
-      background-color: var(--primary);
-      color: white;
-    }
 
     /* Inputs */
     .search-input, .filter-select, .form-control {
@@ -242,23 +186,6 @@
     }
 
     /* Badge de estado */
-    .status-badge {
-      padding: 0.25rem 0.5rem;
-      border-radius: 1rem;
-      font-size: 0.75rem;
-      font-weight: 500;
-      display: inline-block;
-    }
-
-    .status-active {
-      background-color: #d1fae5;
-      color: var(--primary-dark);
-    }
-
-    .status-inactive {
-      background-color: #fef2f2;
-      color: var(--danger);
-    }
 
     /* Modal */
     .modal {

@@ -250,7 +250,7 @@ class RecetasManager {
             <td><span class="status-badge ${estadoClass}">${estadoText}</span></td>
             <td>
                 <div style="display:flex;gap:0.5rem;align-items:center;">
-                    <button class="receta-btn-ver" onclick="recetasManager.verReceta(${receta.id})">Ver</button>
+                    <button class="btn-outline btn-small" onclick="recetasManager.verReceta(${receta.id})">Ver</button>
                 </div>
             </td>
         `;

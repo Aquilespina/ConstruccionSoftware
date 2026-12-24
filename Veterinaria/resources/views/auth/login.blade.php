@@ -196,7 +196,7 @@
           <!-- Opciones -->
           <div class="flex items-center justify-between pt-1">
             <label class="inline-flex items-center gap-2 text-sm text-slate-700">
-              <input type="checkbox" name="remember" value="1" @checked($correoRecordado)
+              <input type="checkbox" name="remember" value="1" @checked(session()->hasOldInput() ? old('remember') : $correoRecordado)
                      class="h-4 w-4 rounded border-slate-300 text-vet-600 focus:ring-vet-500" />
               Recuérdame
             </label>

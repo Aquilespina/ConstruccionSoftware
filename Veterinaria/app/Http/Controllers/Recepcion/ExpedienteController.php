@@ -12,9 +12,11 @@ class ExpedienteController extends Controller
 {
     public function index()
     {
+        // Solo cuentan las consultas atendidas: ni las canceladas ni las que están por venir
+        $atendidas = ['citas' => fn ($q) => $q->where('estado', 'Completada')];
         $mascotas = Mascota::with('propietario')
-            ->withCount('citas')
-            ->withMax('citas', 'fecha')
+            ->withCount($atendidas)
+            ->withMax($atendidas, 'fecha')
             ->orderBy('nombre')
             ->get();
 

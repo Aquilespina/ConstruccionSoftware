@@ -60,7 +60,6 @@
     <div class="filters-bar">
         <div class="search-filter">
             <div class="search-wrapper">
-                <span class="search-icon">&#128269;</span>
                 <input type="text" placeholder="Buscar mascota, propietario..." class="search-input" id="search-hospitalizaciones">
             </div>
         </div>

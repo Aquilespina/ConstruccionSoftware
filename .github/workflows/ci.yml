@@ -92,13 +92,18 @@ jobs:
           for privado in /.env.copia /composer.json /config/database.php /resources/views/auth/login.blade.php /vendor/autoload.php; do
             comprobar "$privado" 404
           done
+      - run: sudo apt-get install -y -q lftp
+      - name: Probar la subida por FTP
+        run: bash ../.github/probar-publicacion.sh
       - name: Publicar en InfinityFree
         if: env.PUBLICAR == 'true'
-        uses: SamKirkland/FTP-Deploy-Action@110f9186c050f71550953127052e77650219c287 # v4.4.0
-        with:
-          server: ftpupload.net
-          username: ${{ secrets.FTP_USERNAME }}
-          password: ${{ secrets.FTP_PASSWORD }}
-          protocol: ftps
-          local-dir: ./paquete/
-          server-dir: /htdocs/
+        env:
+          FTP_USERNAME: ${{ secrets.FTP_USERNAME }}
+          LFTP_PASSWORD: ${{ secrets.FTP_PASSWORD }}
+        # Cada intento sigue donde quedó el anterior
+        run: |
+          for i in 1 2 3 4 5; do
+            bash ../.github/publicar-ftp.sh ../paquete ftpupload.net /htdocs/ && exit 0
+            echo "Intento $i interrumpido"; sleep 60
+          done
+          exit 1

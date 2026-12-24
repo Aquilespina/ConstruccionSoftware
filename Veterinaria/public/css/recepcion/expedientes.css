@@ -151,66 +151,12 @@
   font-size: 0.85rem;
 }
 
-.status-active {
-  color: #10b981;
-  font-weight: 600;
-}
-
-.status-inactive {
-  color: #ef4444;
-  font-weight: 600;
-}
-
-.status-pending {
-  color: #f59e0b;
-  font-weight: 600;
-}
-
 .mascota-actions {
   display: flex;
   gap: 8px;
   margin-top: 16px;
 }
-
-.btn-primary, .btn-secondary, .btn-outline {
-  padding: 8px 16px;
-  border: none;
-  border-radius: 6px;
-  font-size: 0.85rem;
-  font-weight: 500;
-  cursor: pointer;
-  transition: all 0.2s ease;
-  flex: 1;
-}
-
-.btn-primary {
-  background: var(--primary, #059669);
-  color: white;
-}
-
-.btn-primary:hover {
-  background: var(--primary-dark, #047857);
-}
-
-.btn-secondary {
-  background: #6b7280;
-  color: white;
-}
-
-.btn-secondary:hover {
-  background: #4b5563;
-}
-
-.btn-outline {
-  background: transparent;
-  color: var(--primary, #059669);
-  border: 1px solid var(--primary, #059669);
-}
-
-.btn-outline:hover {
-  background: var(--primary, #059669);
-  color: white;
-}
+.mascota-actions > button { flex: 1; }
 
 /* Modales */
 .modal {
