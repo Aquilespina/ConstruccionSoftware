@@ -11,7 +11,7 @@ for i in $(seq 1 620); do echo "$i" > "$t/sitio/vendor/$i.txt"; done
 echo uno > "$t/sitio/app/con espacio/a.php"; echo x > "$t/sitio/viejo.php"; echo h > "$t/sitio/.htaccess"
 echo secreto > "$t/web/.env"; mkdir "$t/web/storage"; echo log > "$t/web/storage/l.log"
 publicar; diff -r "$t/sitio" "$t/web" -x .env -x storage -x .publicado.sha256
-publicar | grep -q 'por subir: 0'
+publicar > "$t/s"; grep -q 'por subir: 0' "$t/s"
 echo dos > "$t/sitio/app/con espacio/a.php"; rm "$t/sitio/viejo.php"
 publicar | tee "$t/s"; grep -q 'por subir: 1' "$t/s"; grep -q 'Retirados: 1' "$t/s"
 diff -r "$t/sitio" "$t/web" -x .env -x storage -x .publicado.sha256
