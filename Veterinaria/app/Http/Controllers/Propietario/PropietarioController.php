@@ -305,9 +305,9 @@ public function update(Request $request, string $id)
     private function reglasPropietarioStore(): array
     {
         return [
-            'nombre' => ['required', 'string', 'min:2', 'max:30', 'regex:' . self::NOMBRE_PROPIETARIO_REGEX, 'unique:propietario,nombre'],
+            'nombre' => ['required', 'string', 'min:2', 'max:30', 'regex:' . self::NOMBRE_PROPIETARIO_REGEX],
             'telefono' => ['required', 'regex:/^[0-9]{10}$/', 'unique:propietario,telefono'],
-            'direccion' => ['required', 'string', 'min:10', 'max:255', 'unique:propietario,direccion'],
+            'direccion' => ['required', 'string', 'min:10', 'max:255'],
             'correo_electronico' => ['required', 'email', 'max:100', 'unique:propietario,correo_electronico'],
         ];
     }
@@ -315,9 +315,9 @@ public function update(Request $request, string $id)
     private function reglasPropietarioUpdate(string $id): array
     {
         return [
-            'nombre' => ['required', 'string', 'min:2', 'max:30', 'regex:' . self::NOMBRE_PROPIETARIO_REGEX, Rule::unique('propietario', 'nombre')->ignore($id, 'id_propietario')],
+            'nombre' => ['required', 'string', 'min:2', 'max:30', 'regex:' . self::NOMBRE_PROPIETARIO_REGEX],
             'telefono' => ['required', 'regex:/^[0-9]{10}$/', Rule::unique('propietario', 'telefono')->ignore($id, 'id_propietario')],
-            'direccion' => ['required', 'string', 'min:10', 'max:255', Rule::unique('propietario', 'direccion')->ignore($id, 'id_propietario')],
+            'direccion' => ['required', 'string', 'min:10', 'max:255'],
             'correo_electronico' => ['required', 'email', 'max:100', Rule::unique('propietario', 'correo_electronico')->ignore($id, 'id_propietario')],
             'estado' => ['required', 'boolean'],
         ];
@@ -330,14 +330,12 @@ public function update(Request $request, string $id)
             'nombre.min' => 'El nombre debe tener al menos 2 caracteres.',
             'nombre.max' => 'El nombre no puede exceder 30 caracteres.',
             'nombre.regex' => 'El nombre solo puede contener letras y espacios.',
-            'nombre.unique' => 'Ya existe un propietario con ese nombre.',
             'telefono.required' => 'El teléfono es obligatorio.',
             'telefono.regex' => 'El teléfono debe contener exactamente 10 dígitos numéricos.',
             'telefono.unique' => 'Ya existe un propietario con ese teléfono.',
             'direccion.required' => 'La dirección del propietario es obligatoria.',
             'direccion.min' => 'La dirección debe contener al menos 10 caracteres.',
             'direccion.max' => 'La dirección no puede exceder 255 caracteres.',
-            'direccion.unique' => 'Ya existe un propietario con esa dirección.',
             'correo_electronico.required' => 'El correo electrónico es obligatorio.',
             'correo_electronico.email' => 'Ingrese un correo electrónico válido.',
             'correo_electronico.max' => 'El correo electrónico no puede exceder 100 caracteres.',

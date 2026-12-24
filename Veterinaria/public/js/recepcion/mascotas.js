@@ -179,8 +179,8 @@ function validarCampoMascotaEdad(input) {
         return true;
     }
     const edad = Number(valor);
-    if (!Number.isInteger(edad) || edad < 0 || edad > 15) {
-        FormValidation.mostrarErrorCampo('mascota-edad', 'La edad debe ser un número entre 0 y 15.');
+    if (!Number.isInteger(edad) || edad < 0 || edad > 50) {
+        FormValidation.mostrarErrorCampo('mascota-edad', 'La edad debe ser un número entre 0 y 50.');
         return false;
     }
     FormValidation.limpiarErrorCampo('mascota-edad');

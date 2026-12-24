@@ -170,10 +170,10 @@
                 name="edad"
                 class="form-control"
                 min="0"
-                max="15"
+                max="50"
                 step="1"
                 placeholder="Ej: 3">
-              <small class="field-hint">Opcional. Máximo 15 años.</small>
+              <small class="field-hint">Opcional. Máximo 50 años.</small>
               <small class="field-error" id="error-mascota-edad"></small>
             </div>
             <div class="form-group">
