@@ -3,3 +3,4 @@
 /Veterinaria/.env.mysql
 *.sql
 *.sql.gz
+*.sql.zip
