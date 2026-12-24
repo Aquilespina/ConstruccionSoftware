@@ -850,6 +850,9 @@ button.alert-item .alert-title, button.alert-item .alert-description { display: 
 .module-actions .form-control { width: auto; }
 .filtros { display: flex; gap: 12px; margin-bottom: 16px; }
 .ayuda { color: #666; font-size: 13px; margin-bottom: 16px; }
+.detalle { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 16px; margin-bottom: 16px; }
+.detalle dt { font-size: 12px; color: #666; }
+.detalle dd { margin: 0; overflow-wrap: anywhere; white-space: pre-line; }
 .dias { border: none; display: flex; flex-wrap: wrap; gap: 16px; }
 .dias legend { font-weight: 500; font-size: 14px; margin-bottom: 8px; }
 .resultados { position: absolute; top: calc(100% + 6px); right: 0; width: 340px; max-height: 420px; overflow-y: auto; background: #fff; border-radius: 8px; box-shadow: 0 8px 28px rgba(0, 0, 0, 0.15); padding: 10px; z-index: 200; }

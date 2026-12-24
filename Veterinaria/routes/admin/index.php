@@ -5,9 +5,17 @@ use App\Http\Controllers\Admin\FinanzasController;
 use App\Http\Controllers\Admin\InventarioController;
 use App\Http\Controllers\Admin\RegistroMascotasController;
 use App\Http\Controllers\Admin\ReporteController;
+use App\Http\Controllers\Mascota\MascotaController;
 use Illuminate\Support\Facades\Route;
 
-Route::get('/mascotas', [RegistroMascotasController::class, 'index'])->name('mascotas');
+// Misma lógica que recepción, sin salir del panel
+Route::prefix('mascotas')->group(function () {
+    Route::get('/', [RegistroMascotasController::class, 'index'])->name('mascotas');
+    Route::post('/', [MascotaController::class, 'store']);
+    Route::get('/{id}', [MascotaController::class, 'show'])->whereNumber('id');
+    Route::put('/{id}', [MascotaController::class, 'update'])->whereNumber('id');
+    Route::delete('/{id}', [MascotaController::class, 'destroy'])->whereNumber('id');
+});
 
 Route::get('/finanzas', [FinanzasController::class, 'index'])->name('finanzas');
 Route::post('/finanzas', [FinanzasController::class, 'store']);

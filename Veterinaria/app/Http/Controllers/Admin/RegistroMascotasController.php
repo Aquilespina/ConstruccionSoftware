@@ -2,23 +2,33 @@
 
 namespace App\Http\Controllers\Admin;
 
+use App\Models\Mascota\Mascota;
+use App\Models\Propietario\Propietario;
 use Illuminate\Support\Collection;
-use Illuminate\Support\Facades\DB;
 
 class RegistroMascotasController extends PanelController
 {
     public function index()
     {
-        return response()->json(self::listado());
+        return response()->json([
+            'mascotas' => self::listado(),
+            'propietarios' => Propietario::orderBy('nombre')->get(['id_propietario', 'nombre']),
+        ]);
     }
 
     public static function listado(): Collection
     {
-        return DB::table('mascota as m')
-            ->leftJoin('propietario as p', 'p.id_propietario', '=', 'm.id_propietario')
-            ->leftJoin('usuario as u', 'u.id_usuario', '=', 'm.registrado_por')
-            ->orderByDesc('m.id_mascota')
-            ->get(['m.id_mascota', 'm.nombre', 'm.especie', 'm.raza', 'm.fecha_registro', 'm.estado',
-                'p.nombre as propietario', 'u.nombre_usuario as registrado_por', 'u.tipo_permiso as rol']);
+        return Mascota::with(['propietario', 'registradaPor'])->orderByDesc('id_mascota')->get()
+            ->map(fn (Mascota $m) => [
+                'id_mascota' => $m->id_mascota,
+                'nombre' => $m->nombre,
+                'especie' => $m->especie,
+                'raza' => $m->raza,
+                'propietario' => $m->propietario?->nombre,
+                'fecha_registro' => $m->fecha_registro,
+                'estado' => $m->estado,
+                'registrado_por' => $m->registradaPor?->nombre_usuario,
+                'rol' => $m->registradaPor?->tipo_permiso,
+            ]);
     }
 }

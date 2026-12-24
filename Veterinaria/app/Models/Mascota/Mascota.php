@@ -9,7 +9,9 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 use App\Models\Propietario\Propietario;
 use App\Models\Receta\Receta;
 use App\Models\Cita\Cita;
+use App\Models\Honorario\Honorario;
 use App\Models\Hospitalizaciones\Hospitalizaciones;
+use App\Models\User;
 
 class Mascota extends Model
 {
@@ -18,8 +20,6 @@ class Mascota extends Model
 
     protected $table = 'mascota';
     protected $primaryKey = 'id_mascota';
-    protected $keyType = 'string';
-    public $incrementing = false;
     public $timestamps = false;
     protected $guarded = [];
 
@@ -62,6 +62,18 @@ class Mascota extends Model
 public function propietario(): BelongsTo
     {
         return $this->belongsTo(Propietario::class, 'id_propietario');
+    }
+
+    // Quien la dio de alta; null en las mascotas anteriores a este dato
+    public function registradaPor(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'registrado_por', 'id_usuario');
+    }
+
+    // Se calcula: la tabla no tiene esa columna
+    public function getUltimaVisitaAttribute(): ?string
+    {
+        return $this->citas->where('estado', 'Completada')->max('fecha')?->format('Y-m-d');
     }
 
     public function getEdadAttribute($value)
@@ -142,12 +154,6 @@ public function propietario(): BelongsTo
             });
     }
 
-    public function getPropietarios()
-    {
-        $propietarios = Propietario::select('id', 'nombre')->get();
-        return response()->json($propietarios);
-    }
-
     public function citas()
     {
         return $this->hasMany(Cita::class, 'id_mascota', 'id_mascota');
@@ -156,5 +162,10 @@ public function propietario(): BelongsTo
     public function hospitalizaciones()
     {
         return $this->hasMany(Hospitalizaciones::class, 'id_mascota', 'id_mascota');
+    }
+
+    public function honorarios()
+    {
+        return $this->hasMany(Honorario::class, 'id_mascota', 'id_mascota');
     }
 }

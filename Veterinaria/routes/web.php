@@ -112,11 +112,6 @@ Route::middleware(['auth', 'role:recepcionista,administrador'])->group(function 
 
         // Rutas para mascotas
         Route::prefix('mascotas')->name('mascotas.')->group(function () {
-
-            Route::get('/', function () {
-                return view('dash.recepcion.mascotas');
-            })->name('index');
-
             require __DIR__.'/mascotas/index.php';
         });
 

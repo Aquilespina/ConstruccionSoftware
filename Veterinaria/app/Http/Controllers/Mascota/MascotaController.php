@@ -64,7 +64,7 @@ class MascotaController extends Controller
      */
     public function index(Request $request)
     {
-        $query = Mascota::with('propietario');
+        $query = Mascota::with(['propietario', 'citas']);
 
         $search = trim((string) $request->query('q', ''));
         if ($search !== '') {
@@ -83,7 +83,7 @@ class MascotaController extends Controller
         $columns = $this->columnasMascota();
         $columnNames = array_column($columns, 'Field');
 
-        $query = Mascota::with('propietario');
+        $query = Mascota::with(['propietario', 'citas']);
 
         $texto = trim((string) $request->query('q', ''));
         $especie = trim((string) $request->query('especie', ''));
@@ -139,14 +139,6 @@ class MascotaController extends Controller
     }
 
     /**
-     * Show the form for creating a new resource.
-     */
-    public function create()
-    {
-        //
-    }
-
-    /**
      * Store a newly created resource in storage.
      */
     public function store(Request $request)
@@ -184,13 +176,13 @@ class MascotaController extends Controller
                 $data['raza'] = $validated['raza'];
             }
             if ($ageColumn) {
-                $data[$ageColumn] = $validated['edad'] ?? 0;
+                $data[$ageColumn] = $validated['edad'] ?? null;
             }
             if (in_array('peso', $columnNames)) {
-                $data['peso'] = $validated['peso'] ?? 0;
+                $data['peso'] = $validated['peso'] ?? null;
             }
             if (in_array('sexo', $columnNames)) {
-                $data['sexo'] = $validated['sexo'] ?? '';
+                $data['sexo'] = $validated['sexo'] ?? null;
             }
             if ($statusColumn) {
                 $data[$statusColumn] = $this->normalizarEstadoMascotaParaBaseDeDatos(
@@ -205,6 +197,8 @@ class MascotaController extends Controller
             if (in_array('registrado_por', $columnNames)) {
                 $data['registrado_por'] = Auth::id();
             }
+
+            $data['historial_medico'] = $validated['historial_medico'] ?? null;
 
             $id = DB::table('mascota')->insertGetId($data, 'id_mascota');
             $mascota = DB::table('mascota')->where('id_mascota', $id)->first();
@@ -222,10 +216,11 @@ class MascotaController extends Controller
                 'errors' => $e->errors(),
             ], 422);
         } catch (\Exception $e) {
+            report($e);
+
             return response()->json([
                 'success' => false,
-                'message' => 'Error al guardar la mascota: ' . $e->getMessage(),
-                'error' => $e->getMessage(),
+                'message' => 'Error al guardar la mascota',
             ], 500);
         }
     }
@@ -238,6 +233,7 @@ class MascotaController extends Controller
         $mascota = Mascota::with([
             'propietario',
             'citas',
+            'registradaPor',
         ])->findOrFail($id);
 
         $ultimaVisita = $mascota->ultima_visita ?? null;
@@ -254,24 +250,16 @@ class MascotaController extends Controller
             'historial_medico' => $mascota->historial_medico,
             'id_propietario' => $mascota->id_propietario,
             'ultima_visita' => $ultimaVisita,
-            'created_at' => $mascota->created_at,
-            'updated_at' => $mascota->updated_at,
+            'fecha_registro' => $mascota->fecha_registro,
+            'registrada_por' => $mascota->registradaPor?->nombre_usuario,
             'propietario' => $mascota->propietario ? [
                 'id' => $mascota->propietario->id ?? $mascota->propietario->id_propietario ?? null,
                 'nombre' => $mascota->propietario->nombre ?? null,
                 'telefono' => $mascota->propietario->telefono ?? null,
-                'correo' => $mascota->propietario->correo ?? null,
+                'correo' => $mascota->propietario->correo_electronico ?? null,
             ] : null,
             'total_citas' => $mascota->citas->count(),
         ]);
-    }
-
-    /**
-     * Show the form for editing the specified resource.
-     */
-    public function edit(string $id)
-    {
-        //
     }
 
     /**
@@ -332,6 +320,11 @@ class MascotaController extends Controller
                 $data['id_propietario'] = $validated['id_propietario'];
             }
 
+            // Solo si el formulario lo envía: así no se borra al editar desde otra pantalla
+            if (array_key_exists('historial_medico', $validated)) {
+                $data['historial_medico'] = $validated['historial_medico'];
+            }
+
             $mascota->update($data);
 
             return response()->json([
@@ -344,11 +337,17 @@ class MascotaController extends Controller
                 'message' => 'Error de validación',
                 'errors' => $e->errors(),
             ], 422);
-        } catch (\Throwable $e) {
+        } catch (\Illuminate\Database\Eloquent\ModelNotFoundException $e) {
             return response()->json([
                 'success' => false,
-                'message' => 'Error al actualizar la mascota: ' . $e->getMessage(),
-                'error' => $e->getMessage(),
+                'message' => 'La mascota no existe',
+            ], 404);
+        } catch (\Throwable $e) {
+            report($e);
+
+            return response()->json([
+                'success' => false,
+                'message' => 'Error al actualizar la mascota',
             ], 500);
         }
     }
@@ -362,8 +361,8 @@ class MascotaController extends Controller
             $mascota = Mascota::findOrFail($id);
 
             // Borrarla dejaría huérfano su historial clínico y de cobros
-            foreach (['cita', 'receta', 'hospitalizacion', 'honorario'] as $tabla) {
-                if (DB::table($tabla)->where('id_mascota', $mascota->id_mascota)->exists()) {
+            foreach (['citas', 'recetas', 'hospitalizaciones', 'honorarios'] as $relacion) {
+                if ($mascota->$relacion()->exists()) {
                     return response()->json([
                         'success' => false,
                         'message' => 'Esta mascota tiene historial y no se puede eliminar. Edítala y márcala como inactiva.',
@@ -385,10 +384,11 @@ class MascotaController extends Controller
                 'message' => 'La mascota no existe',
             ], 404);
         } catch (\Throwable $e) {
+            report($e);
+
             return response()->json([
                 'success' => false,
                 'message' => 'Error al eliminar la mascota',
-                'error' => $e->getMessage(),
             ], 500);
         }
     }
@@ -399,7 +399,7 @@ class MascotaController extends Controller
     public function export(Request $request)
     {
         try {
-            $query = Mascota::with(['propietario', 'citas']);
+            $query = Mascota::with(['propietario', 'citas', 'registradaPor']);
 
             $texto = trim((string) $request->query('q', ''));
             $especie = trim((string) $request->query('especie', ''));
@@ -450,8 +450,8 @@ class MascotaController extends Controller
                 'Última Visita',
                 'Total Citas',
                 'Historial Médico',
-                'Fecha Creación',
-                'Fecha Actualización',
+                'Fecha de Registro',
+                'Registrada por',
             ];
 
             $rows = [];
@@ -468,12 +468,12 @@ class MascotaController extends Controller
                     $this->normalizarEstadoMascotaParaVista($mascota->estado ?? ($mascota->color ?? null)),
                     optional($mascota->propietario)->nombre ?? '-',
                     optional($mascota->propietario)->telefono ?? '-',
-                    optional($mascota->propietario)->correo ?? '-',
+                    optional($mascota->propietario)->correo_electronico ?? '-',
                     $mascota->ultima_visita ?? '-',
                     $mascota->citas->count(),
                     $mascota->historial_medico ?? '-',
-                    $mascota->created_at,
-                    $mascota->updated_at,
+                    $mascota->fecha_registro,
+                    $mascota->registradaPor?->nombre_usuario ?? 'Sin registro',
                 ];
             }
 
@@ -481,10 +481,11 @@ class MascotaController extends Controller
 
             return SimpleXlsxExporter::download($filename, $headers, $rows, 'Mascotas');
         } catch (\Exception $e) {
+            report($e);
+
             return response()->json([
                 'success' => false,
-                'message' => 'Error al exportar mascotas: ' . $e->getMessage(),
-                'error' => $e->getMessage(),
+                'message' => 'Error al exportar mascotas',
             ], 500);
         }
     }

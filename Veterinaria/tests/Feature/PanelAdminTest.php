@@ -27,6 +27,7 @@ beforeEach(function () {
         $t->integer('años')->nullable();
         $t->decimal('peso')->nullable();
         $t->string('sexo')->nullable();
+        $t->text('historial_medico')->nullable();
         $t->timestamp('fecha_registro')->useCurrent();
         $t->tinyInteger('estado')->default(1);
     });
@@ -34,6 +35,7 @@ beforeEach(function () {
         $t->id('id_propietario');
         $t->string('nombre');
         $t->string('telefono')->nullable();
+        $t->string('correo_electronico')->nullable();
     });
     Schema::create('receta', function (Blueprint $t) {
         $t->id('id_receta');
@@ -220,9 +222,10 @@ test('el administrador ve quién registró cada mascota', function () {
     ])->assertCreated();
     $this->getJson('/admin/mascotas')->assertForbidden();
 
-    $this->actingAs($this->admin)->getJson('/admin/mascotas')->assertOk()->assertJsonCount(2)
-        ->assertJsonPath('0.nombre', 'Rocky')->assertJsonPath('0.registrado_por', 'recepcion')
-        ->assertJsonPath('0.propietario', 'Dueño Prueba')->assertJsonPath('1.registrado_por', null);
+    $this->actingAs($this->admin)->getJson('/admin/mascotas')->assertOk()->assertJsonCount(2, 'mascotas')
+        ->assertJsonPath('mascotas.0.nombre', 'Rocky')->assertJsonPath('mascotas.0.registrado_por', 'recepcion')
+        ->assertJsonPath('mascotas.0.propietario', 'Dueño Prueba')->assertJsonPath('mascotas.1.registrado_por', null)
+        ->assertJsonPath('propietarios.0.nombre', 'Dueño Prueba');
 });
 
 test('no se elimina una mascota con historial', function () {
@@ -323,4 +326,43 @@ test('el buscador encuentra citas', function () {
 
 test('abrir /logout directamente lleva al login', function () {
     $this->get('/logout')->assertRedirect('/login');
+});
+
+test('el administrador gestiona mascotas sin salir del panel', function () {
+    DB::table('propietario')->insert(['id_propietario' => 1, 'nombre' => 'Dueño', 'telefono' => '555', 'correo_electronico' => 'dueno@example.com']);
+    $datos = ['nombre' => 'Nube', 'especie' => 'gato', 'raza' => 'Siamés', 'sexo' => '', 'edad' => 3, 'peso' => 4.5, 'estado' => 'activo', 'id_propietario' => 1, 'historial_medico' => 'Alergia'];
+
+    $this->actingAs($this->admin)->get('/admin')->assertOk()->assertDontSee('/recepcion/mascotas');
+    $this->postJson('/admin/mascotas', $datos)->assertCreated();
+    $id = DB::table('mascota')->value('id_mascota');
+    DB::table('cita')->insert(['id_mascota' => $id, 'rfc_profesional' => 'R', 'fecha' => '2026-05-10', 'horario' => '10:00:00', 'estado' => 'Completada']);
+
+    $this->getJson("/admin/mascotas/$id")->assertOk()->assertJson([
+        'id_mascota' => $id, 'edad' => 3, 'sexo' => null, 'historial_medico' => 'Alergia', 'registrada_por' => 'admin',
+        'ultima_visita' => '2026-05-10', 'total_citas' => 1, 'propietario' => ['telefono' => '555', 'correo' => 'dueno@example.com'],
+    ]);
+
+    // Recepción no envía el historial: editar desde allí no debe borrarlo
+    unset($datos['historial_medico']);
+    $this->putJson("/api/mascotas/$id", ['nombre' => 'Nube Dos', 'estado' => 'inactivo'] + $datos)->assertOk();
+    $this->assertDatabaseHas('mascota', ['nombre' => 'Nube Dos', 'estado' => 0, 'historial_medico' => 'Alergia', 'registrado_por' => $this->admin->id_usuario]);
+
+    $this->deleteJson("/admin/mascotas/$id")->assertConflict();
+    DB::table('cita')->delete();
+    $this->deleteJson("/admin/mascotas/$id")->assertOk();
+    $this->putJson("/admin/mascotas/$id", $datos)->assertNotFound();
+    $this->getJson("/admin/mascotas/$id")->assertNotFound();
+
+    $this->actingAs($this->recepcion)->postJson('/admin/mascotas', $datos)->assertForbidden();
+});
+
+test('las rutas de recepción de mascotas funcionan', function () {
+    DB::table('propietario')->insert(['id_propietario' => 1, 'nombre' => 'Dueño']);
+    DB::table('mascota')->insert(['id_mascota' => 1, 'id_propietario' => 1, 'nombre' => 'Rocky']);
+
+    $this->actingAs($this->recepcion)->get('/recepcion/mascotas')->assertOk()->assertSee('Rocky');
+    $this->getJson('/recepcion/mascotas/buscar?q=Rocky')->assertOk()->assertJsonPath('0.nombre', 'Rocky');
+    $this->getJson('/recepcion/mascotas/1')->assertOk();
+    $this->get('/recepcion/mascotas/exportar/excel')->assertOk()->assertDownload();
+    $this->get('/recepcion/mascotas/crear')->assertNotFound();
 });

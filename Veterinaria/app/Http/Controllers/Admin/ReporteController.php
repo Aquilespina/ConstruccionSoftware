@@ -123,8 +123,8 @@ class ReporteController extends PanelController
         return [
             ['Mascota', 'Especie', 'Raza', 'Propietario', 'Fecha de registro', 'Registrada por', 'Estado'],
             RegistroMascotasController::listado()->map(fn ($m) => [
-                $m->nombre, $m->especie, $m->raza, $m->propietario, $m->fecha_registro, $m->registrado_por ?? 'Sin registro',
-                $m->estado ? 'Activa' : 'Inactiva',
+                $m['nombre'], $m['especie'], $m['raza'], $m['propietario'], $m['fecha_registro'], $m['registrado_por'] ?? 'Sin registro',
+                $m['estado'] === 'activo' ? 'Activa' : 'Inactiva',
             ])->all(),
         ];
     }
