@@ -237,6 +237,10 @@ class HospitalizacionesController extends Controller
     public function destroy(string $id)
     {
         try {
+            if (DB::table('honorario')->where('id_hospitalizacion', $id)->exists()) {
+                return redirect()->route('hospitalizaciones.index')->with('error', 'Esta hospitalización tiene honorarios y no se puede eliminar.');
+            }
+
             DB::table('hospitalizacion')->where('id_hospitalizacion', $id)->delete();
             return redirect()->route('hospitalizaciones.index')->with('success', 'Hospitalización eliminada');
         } catch (\Exception $e) {
@@ -269,7 +273,7 @@ class HospitalizacionesController extends Controller
             ->get()
             ->map(function ($r) {
                 $r->dias = (int) now()->startOfDay()
-                    ->diffInDays(Carbon::parse($r->fecha_ingreso)->startOfDay());
+                    ->diffInDays(Carbon::parse($r->fecha_ingreso)->startOfDay(), true);
                 return $r;
             });
 

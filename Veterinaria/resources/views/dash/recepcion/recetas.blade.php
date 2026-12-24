@@ -1,7 +1,7 @@
 @extends('dash.recepcion')
 @section('page-title', 'Recetas')
 @push('styles')
-  <link rel="stylesheet" href="{{ asset('css/recepcion/recetas.css') }}">
+  <link rel="stylesheet" href="{{ asset('css/recepcion/recetas.css') }}?v={{ filemtime(public_path('css/recepcion/recetas.css')) }}">
 @endpush
 @section('content')
 <section id="mod-recetas" class="module active">
@@ -263,5 +263,5 @@
 
 @push('scripts')
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
-<script src="{{ asset('js/recepcion/recetas.js') }}"></script>
+<script src="{{ asset('js/recepcion/recetas.js') }}?v={{ filemtime(public_path('js/recepcion/recetas.js')) }}"></script>
 @endpush

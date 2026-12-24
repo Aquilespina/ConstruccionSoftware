@@ -6,7 +6,6 @@ use App\Http\Controllers\Controller;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use App\Models\Mascota\Mascota;
-use App\Models\Profesional\Profesional;
 use Barryvdh\DomPDF\Facade\Pdf;
 
 class HonorariosController extends Controller

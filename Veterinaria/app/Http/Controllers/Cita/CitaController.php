@@ -180,6 +180,13 @@ class CitaController extends Controller
                 ], 404);
             }
 
+            if ($cita->recetas()->exists()) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Esta cita tiene recetas y no se puede eliminar. Puedes cambiar su estado a «Cancelada».',
+                ], 409);
+            }
+
             $cita->delete();
 
             return response()->json([

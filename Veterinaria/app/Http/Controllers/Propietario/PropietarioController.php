@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use App\Models\Propietario\Propietario;
+use App\Support\SimpleXlsxExporter;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\Rule;
@@ -39,14 +40,6 @@ class PropietarioController extends Controller
     }
 
     /**
-     * Show the form for creating a new resource.
-     */
-    public function create()
-    {
-        //
-    }
-
-    /**
      * Store a newly created resource in storage.
      */
     public function store(Request $request)
@@ -58,20 +51,13 @@ class PropietarioController extends Controller
               $this->mensajesValidacionPropietario()
           )->validate();
 
-            // Verificar qué columnas existen en la tabla
-            $columns = DB::select("SHOW COLUMNS FROM propietario");
-            $columnNames = array_column($columns, 'Field');
-            
-            // Preparar datos solo con columnas que existen
-            $data = [];
-            if (in_array('nombre', $columnNames)) $data['nombre'] = $validated['nombre'];
-            if (in_array('telefono', $columnNames)) $data['telefono'] = $validated['telefono'];
-            if (in_array('direccion', $columnNames)) $data['direccion'] = $validated['direccion'] ?? '';
-            if (in_array('correo_electronico', $columnNames)) $data['correo_electronico'] = $validated['correo_electronico'] ?? '';
-            
-            // Insertar solo los campos que existen
-            $id = DB::table('propietario')->insertGetId($data);
-            
+            $id = DB::table('propietario')->insertGetId([
+                'nombre' => $validated['nombre'],
+                'telefono' => $validated['telefono'],
+                'direccion' => $validated['direccion'],
+                'correo_electronico' => $validated['correo_electronico'],
+            ], 'id_propietario');
+
             // Obtener el propietario creado
             $propietario = DB::table('propietario')->where('id_propietario', $id)->first();
 
@@ -79,7 +65,6 @@ class PropietarioController extends Controller
                 'success' => true,
                 'message' => 'Propietario creado correctamente',
                 'propietario' => $propietario,
-                'columnas_disponibles' => $columnNames
             ], 201);
             
         } catch (\Illuminate\Validation\ValidationException $e) {
@@ -112,14 +97,6 @@ class PropietarioController extends Controller
     }
 
     return response()->json($propietario);
-    }
-
-    /**
-     * Show the form for editing the specified resource.
-     */
-    public function edit(string $id)
-    {
-        //
     }
 
     /**
@@ -171,6 +148,13 @@ public function update(Request $request, string $id)
     {
         try {
             $propietario = Propietario::findOrFail($id);
+            if ($propietario->mascotas()->exists()) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Este propietario tiene mascotas registradas y no se puede eliminar. Edítalo y márcalo como inactivo.',
+                ], 409);
+            }
+
             $propietario->delete();
 
             return response()->json([
@@ -290,140 +274,8 @@ public function update(Request $request, string $id)
             }
         }
 
-        $archivoTemporal = $this->crearArchivoXlsx($headers, $rows);
-        $nombreArchivo = 'propietarios_' . now()->format('Y-m-d_His') . '.xlsx';
-
-        return response()->download($archivoTemporal, $nombreArchivo, [
-            'Content-Type' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
-        ])->deleteFileAfterSend(true);
+        return SimpleXlsxExporter::download('propietarios_' . now()->format('Y-m-d_His') . '.xlsx', $headers, $rows, 'Propietarios');
     }
-
-    private function crearArchivoXlsx(array $headers, array $rows): string
-    {
-        if (!class_exists(\ZipArchive::class)) {
-            throw new \RuntimeException('ZipArchive no está disponible en el servidor.');
-        }
-
-        $baseTemporal = tempnam(sys_get_temp_dir(), 'propietarios_xlsx_');
-        if ($baseTemporal === false) {
-            throw new \RuntimeException('No se pudo crear el archivo temporal.');
-        }
-
-        $archivoXlsx = $baseTemporal . '.xlsx';
-        rename($baseTemporal, $archivoXlsx);
-
-        $zip = new \ZipArchive();
-        if ($zip->open($archivoXlsx, \ZipArchive::CREATE | \ZipArchive::OVERWRITE) !== true) {
-            throw new \RuntimeException('No se pudo crear el archivo XLSX.');
-        }
-
-        $zip->addFromString('[Content_Types].xml', $this->contenidoTypesXml());
-        $zip->addFromString('_rels/.rels', $this->contenidoRelsXml());
-        $zip->addFromString('xl/workbook.xml', $this->contenidoWorkbookXml());
-        $zip->addFromString('xl/_rels/workbook.xml.rels', $this->contenidoWorkbookRelsXml());
-        $zip->addFromString('xl/styles.xml', $this->contenidoStylesXml());
-        $zip->addFromString('xl/worksheets/sheet1.xml', $this->contenidoSheetXml($headers, $rows));
-        $zip->close();
-
-        return $archivoXlsx;
-    }
-
-    private function contenidoTypesXml(): string
-    {
-        return '<?xml version="1.0" encoding="UTF-8"?>'
-            . '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">'
-            . '<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>'
-            . '<Default Extension="xml" ContentType="application/xml"/>'
-            . '<Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>'
-            . '<Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>'
-            . '<Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/>'
-            . '</Types>';
-    }
-
-    private function contenidoRelsXml(): string
-    {
-        return '<?xml version="1.0" encoding="UTF-8"?>'
-            . '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
-            . '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/>'
-            . '</Relationships>';
-    }
-
-    private function contenidoWorkbookXml(): string
-    {
-        return '<?xml version="1.0" encoding="UTF-8"?>'
-            . '<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" '
-            . 'xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">'
-            . '<sheets><sheet name="Propietarios" sheetId="1" r:id="rId1"/></sheets>'
-            . '</workbook>';
-    }
-
-    private function contenidoWorkbookRelsXml(): string
-    {
-        return '<?xml version="1.0" encoding="UTF-8"?>'
-            . '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
-            . '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/>'
-            . '<Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/>'
-            . '</Relationships>';
-    }
-
-    private function contenidoStylesXml(): string
-    {
-        return '<?xml version="1.0" encoding="UTF-8"?>'
-            . '<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">'
-            . '<fonts count="1"><font><sz val="11"/><name val="Calibri"/></font></fonts>'
-            . '<fills count="1"><fill><patternFill patternType="none"/></fill></fills>'
-            . '<borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders>'
-            . '<cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>'
-            . '<cellXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/></cellXfs>'
-            . '</styleSheet>';
-    }
-
-    private function contenidoSheetXml(array $headers, array $rows): string
-    {
-        $xml = '<?xml version="1.0" encoding="UTF-8"?>';
-        $xml .= '<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">';
-        $xml .= '<sheetData>';
-
-        $allRows = array_merge([$headers], $rows);
-
-        foreach ($allRows as $rowIndex => $row) {
-            $numeroFila = $rowIndex + 1;
-            $xml .= '<row r="' . $numeroFila . '">';
-
-            foreach ($row as $columnIndex => $value) {
-                $cellReference = $this->columnaExcel($columnIndex) . $numeroFila;
-                $xml .= '<c r="' . $cellReference . '" t="inlineStr"><is><t xml:space="preserve">'
-                    . $this->escaparXml((string) $value)
-                    . '</t></is></c>';
-            }
-
-            $xml .= '</row>';
-        }
-
-        $xml .= '</sheetData></worksheet>';
-
-        return $xml;
-    }
-
-    private function columnaExcel(int $indice): string
-    {
-        $indice++;
-        $columna = '';
-
-        while ($indice > 0) {
-            $modulo = ($indice - 1) % 26;
-            $columna = chr(65 + $modulo) . $columna;
-            $indice = intdiv($indice - 1, 26);
-        }
-
-        return $columna;
-    }
-
-    private function escaparXml(string $valor): string
-    {
-        return htmlspecialchars($valor, ENT_XML1 | ENT_COMPAT, 'UTF-8');
-    }
-
 
     public function buscar(Request $request)
 {

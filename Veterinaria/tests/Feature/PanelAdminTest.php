@@ -165,21 +165,71 @@ test('quien administra no puede quitarse su propio acceso', function () {
     $this->putJson($url, datosUsuario($propios + ['tipo_permiso' => 'administrador']))->assertOk();
 });
 
-test('el administrador entra a todas las pantallas de recepción', function () {
-    $this->actingAs($this->admin)->get('/recepcion')->assertOk()->assertSee('Panel de administración');
-    $this->actingAs($this->recepcion)->get('/recepcion')->assertOk()->assertDontSee('Panel de administración');
+test('el menú del administrador nunca sale de su panel', function () {
+    $html = $this->actingAs($this->admin)->get('/admin')->assertOk()->assertDontSee('Recepción</div>', false)->getContent();
+    preg_match_all('/<a class="nav-item[^>]*href="([^"]+)"/s', $html, $enlaces);
+    expect($enlaces[1])->toHaveCount(14);
 
-    $rutas = collect(Route::getRoutes())->filter(fn ($r) => str_starts_with($r->uri(), 'recepcion'));
-    expect($rutas)->not->toBeEmpty();
-    foreach ($rutas as $ruta) {
-        expect($ruta->gatherMiddleware())->toContain('role:recepcionista,administrador');
+    foreach ($enlaces[1] as $enlace) {
+        expect(parse_url($enlace, PHP_URL_PATH))->toStartWith('/admin');
+        $this->get(strtok($enlace, '#'))->assertOk()
+            ->assertSee('Administración</div>', false)
+            ->assertSee('data-target="usuarios"', false);
     }
 });
 
-test('recepción no entra al panel ni gestiona usuarios', function () {
-    $this->actingAs($this->recepcion)->get('/admin')->assertForbidden();
-    $this->getJson('/usuarios')->assertForbidden();
-    $this->patchJson("/usuarios/{$this->admin->id_usuario}/estado", ['estado' => 'inactivo'])->assertForbidden();
+test('las páginas de recepción llevan al administrador a su panel', function (string $origen, string $destino) {
+    $this->actingAs($this->admin)->get($origen)->assertRedirect($destino);
+    $this->actingAs($this->recepcion)->get($origen)->assertOk()->assertDontSee('data-target', false);
+    $this->get(strtok($destino, '?#'))->assertForbidden();
+})->with([
+    ['/recepcion', '/admin'],
+    ['/recepcion/propietarios?estado=1', '/admin/propietarios?estado=1'],
+    ['/recepcion/mascotas?q=Rocky', '/admin?q=Rocky#mascotas'],
+    ['/recepcion/citas', '/admin/citas'],
+]);
+
+test('cada ruta de la clínica existe en recepción y en el panel, con su permiso y su método', function () {
+    $rutas = collect(Route::getRoutes());
+    $deRecepcion = $rutas->filter(fn ($r) => str_starts_with($r->uri(), 'recepcion'));
+    expect($deRecepcion)->not->toBeEmpty();
+    foreach ($deRecepcion as $ruta) {
+        expect($ruta->gatherMiddleware())->toContain('role:recepcionista,administrador', 'panel.admin');
+    }
+    foreach ($rutas->filter(fn ($r) => str_starts_with($r->uri(), 'admin')) as $ruta) {
+        expect($ruta->gatherMiddleware())->toContain('role:administrador');
+    }
+    foreach ($rutas as $ruta) {
+        [$clase, $metodo] = explode('@', $ruta->getActionName()) + [1 => '__invoke'];
+        if (str_starts_with($clase, 'App\\')) {
+            expect(method_exists($clase, $metodo))->toBeTrue("$clase@$metodo no existe");
+        }
+    }
+});
+
+test('no se elimina un propietario con mascotas', function () {
+    DB::table('propietario')->insert([['id_propietario' => 1, 'nombre' => 'Con mascota'], ['id_propietario' => 2, 'nombre' => 'Sin mascota']]);
+    DB::table('mascota')->insert(['id_propietario' => 1, 'nombre' => 'Rocky']);
+
+    $this->actingAs($this->admin)->deleteJson('/admin/propietarios/1')->assertConflict();
+    $this->deleteJson('/admin/propietarios/2')->assertOk();
+    expect(DB::table('propietario')->pluck('id_propietario')->all())->toBe([1]);
+});
+
+test('recepción no ve ni alcanza nada del administrador', function () {
+    $this->actingAs($this->recepcion);
+    foreach (['/recepcion', '/recepcion/propietarios', '/recepcion/citas'] as $pagina) {
+        $this->get($pagina)->assertOk()->assertSee('rol-recepcion')->assertDontSee('rol-admin')
+            ->assertDontSee('>Usuarios<', false)->assertDontSee('>Finanzas<', false)
+            ->assertDontSee('>Inventario<', false)->assertDontSee('>Configuración<', false);
+    }
+
+    $privadas = collect(Route::getRoutes())->filter(fn ($r) => preg_match('#^(admin|usuarios|api/usuarios)(/|$)#', $r->uri()));
+    expect($privadas->count())->toBeGreaterThan(50);
+    foreach ($privadas as $ruta) {
+        $url = '/'.preg_replace('/\{\w+\??\}/', '1', str_replace('{reporte}', 'consultas', $ruta->uri()));
+        $this->json($ruta->methods()[0], $url)->assertForbidden();
+    }
 });
 
 test('Inicio muestra cifras reales con la hora de la clínica', function () {
@@ -290,7 +340,7 @@ test('la configuración cambia el nombre y limita el horario de citas', function
     $this->postJson('/api/citas', ['fecha' => '2026-05-16'] + $cita)->assertUnprocessable(); // sábado
     $this->postJson('/api/citas', ['fecha' => '2026-05-16', 'tipo_cita' => 'Urgencia'] + $cita)->assertCreated();
 
-    $this->get('/recepcion')->assertSee('Patitas Felices');
+    $this->get('/admin')->assertSee('Patitas Felices');
     auth()->logout();
     $this->get('/login')->assertSee('Patitas Felices');
 });
@@ -366,3 +416,9 @@ test('las rutas de recepción de mascotas funcionan', function () {
     $this->get('/recepcion/mascotas/exportar/excel')->assertOk()->assertDownload();
     $this->get('/recepcion/mascotas/crear')->assertNotFound();
 });
+
+test('una receta solo está por vencer durante sus últimos tres días', function (?int $dias, string $estado) {
+    $controlador = new \App\Http\Controllers\Receta\RecetaController;
+    $fecha = $dias === null ? null : today()->addDays($dias)->toDateString();
+    expect((fn () => $this->calcularEstado($fecha))->call($controlador))->toBe($estado);
+})->with([[null, 'expirada'], [-1, 'expirada'], [0, 'por_vencer'], [3, 'por_vencer'], [4, 'activa'], [200, 'activa']]);

@@ -1,7 +1,7 @@
 @extends('dash.recepcion')
 @section('page-title', 'Reporte Diario — Hospitalizaciones')
 @push('styles')
-<link rel="stylesheet" href="{{ asset('css/recepcion/hospitalizaciones.css') }}">
+<link rel="stylesheet" href="{{ asset('css/recepcion/hospitalizaciones.css') }}?v={{ filemtime(public_path('css/recepcion/hospitalizaciones.css')) }}">
 <style>
     .rd-container { max-width: 1000px; margin: 0 auto; padding: 0 0 40px; }
 

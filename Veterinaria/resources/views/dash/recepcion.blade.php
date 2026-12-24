@@ -1,11 +1,14 @@
+@php($esAdmin = strtolower((string) Auth::user()?->tipo_permiso) === 'administrador')
 <!DOCTYPE html>
 <html lang="es">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Panel Recepción - {{ $clinica['nombre'] }}</title>
-  <link rel="stylesheet" href="{{ asset('css/recepcion.css') }}">
+  <title>@yield('page-title', 'Inicio') - {{ $clinica['nombre'] }}</title>
+  <link rel="stylesheet" href="{{ asset('css/recepcion.css') }}?v={{ filemtime(public_path('css/recepcion.css')) }}">
   @stack('styles')
+  {{-- Va al final: la estructura es la misma aunque cada pantalla traiga sus estilos --}}
+  <link rel="stylesheet" href="{{ asset('css/shell.css') }}?v={{ filemtime(public_path('css/shell.css')) }}">
   <meta name="csrf-token" content="{{ csrf_token() }}">
   <style>
     /* ── Buscador global ───────────────────────────────────────────── */
@@ -122,26 +125,22 @@
     }
   </style>
 </head>
-<body>
+<body class="{{ $esAdmin ? 'rol-admin' : 'rol-recepcion' }}">
   <div class="dashboard-container">
     <!-- Sidebar -->
     <aside class="sidebar" id="sidebar">
       <div class="sidebar-header">
-        <div class="logo">🩺</div>
+        <div class="logo">{{ $esAdmin ? '⚙️' : '🩺' }}</div>
         <div class="sidebar-header-text">
           <div class="brand-name">{{ $clinica['nombre'] }}</div>
-          <div class="brand-subtitle">Recepción</div>
+          <div class="brand-subtitle">{{ $esAdmin ? 'Administración' : 'Recepción' }}</div>
         </div>
       </div>
 
       <nav class="sidebar-nav">
-        @if (optional(Auth::user())->tipo_permiso === 'administrador')
-        <a href="{{ route('admin.home') }}" class="nav-item">
-          <span class="nav-icon">⚙️</span>
-          <span class="nav-label">Panel de administración</span>
-        </a>
-        @endif
-
+        @if ($esAdmin)
+          @include('dash.partials.menu-admin')
+        @else
         <!-- Inicio -->
         <a href="{{ route('recepcion.home') }}"
            class="nav-item {{ request()->routeIs('recepcion.home') ? 'active' : '' }}">
@@ -204,6 +203,7 @@
           <span class="nav-icon">🏥</span>
           <span class="nav-label">Hospitalizaciones</span>
         </a>
+        @endif
       </nav>
 
       <div class="sidebar-footer">
@@ -224,7 +224,7 @@
     <main class="main-content">
       <header class="top-header">
         <div class="header-left">
-          <button class="toggle-sidebar" id="toggleSidebar">
+          <button type="button" class="toggle-sidebar" id="toggleSidebar" aria-label="Mostrar u ocultar el menú" aria-controls="sidebar">
             <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
               <line x1="3" y1="12" x2="21" y2="12"></line>
               <line x1="3" y1="6" x2="21" y2="6"></line>
@@ -247,7 +247,7 @@
             </svg>
             <input type="text" id="global-search" class="search-input"
                    placeholder="Buscar propietarios, mascotas, citas..."
-                   autocomplete="off" spellcheck="false">
+                   autocomplete="off" spellcheck="false" aria-label="Buscar">
             <div id="gs-panel" style="display:none;" role="listbox" aria-label="Resultados"></div>
           </div>
 
@@ -270,7 +270,7 @@
       </div>
     </main>
   </div>
-<script src="{{ asset('js/recepcion.js') }}"></script>
+<script src="{{ asset('js/menu.js') }}?v={{ filemtime(public_path('js/menu.js')) }}"></script>
 @stack('scripts')
 <script>
 (function () {

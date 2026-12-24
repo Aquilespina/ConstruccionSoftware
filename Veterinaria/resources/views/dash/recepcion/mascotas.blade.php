@@ -1,8 +1,8 @@
 @extends('dash.recepcion')
 @section('page-title', 'Mascotas')
 @push('styles')
-  <link rel="stylesheet" href="{{ asset('css/recepcion/mascotas.css') }}">
-  <link rel="stylesheet" href="{{ asset('css/recepcion/form-validation.css') }}">
+  <link rel="stylesheet" href="{{ asset('css/recepcion/mascotas.css') }}?v={{ filemtime(public_path('css/recepcion/mascotas.css')) }}">
+  <link rel="stylesheet" href="{{ asset('css/recepcion/form-validation.css') }}?v={{ filemtime(public_path('css/recepcion/form-validation.css')) }}">
 @endpush
 @section('content')
 <section id="mod-mascotas" class="module active">
@@ -294,7 +294,7 @@
 <script>
   window.ESPECIES_DISPONIBLES = @json($especiesJs);
 </script>
-<script src="{{ asset('js/recepcion/form-validation.js') }}"></script>
+<script src="{{ asset('js/recepcion/form-validation.js') }}?v={{ filemtime(public_path('js/recepcion/form-validation.js')) }}"></script>
 <script src="{{ asset('js/recepcion/mascotas.js') }}?v={{ filemtime(public_path('js/recepcion/mascotas.js')) }}"></script>
 
 <script>

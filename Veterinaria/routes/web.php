@@ -3,9 +3,6 @@
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Facades\DB;
 use App\Http\Controllers\Auth\LoginController;
-use App\Http\Controllers\Profesional\ProfesionalController;
-use App\Models\Profesional;
-use App\Models\Mascota\Mascota;
 Route::get('/', function () {
     return redirect()->route('login');
 });
@@ -82,6 +79,7 @@ Route::middleware(['auth', 'role:administrador'])->group(function () {
     Route::get('/admin', [\App\Http\Controllers\Admin\AdminController::class, 'index'])->name('admin.home');
     Route::prefix('admin')->name('admin.')->group(function () {
         require __DIR__.'/admin/index.php';
+        require __DIR__.'/clinica/index.php';
     });
     Route::prefix('usuarios')->name('usuarios.')->group(function () {
         require __DIR__.'/usuarios/index.php';
@@ -93,8 +91,8 @@ Route::middleware(['auth', 'role:medico'])->group(function () {
         return view('dash.medico');
     })->name('medico.home');
 });
-// El administrador usa las mismas pantallas que recepción
-Route::middleware(['auth', 'role:recepcionista,administrador'])->group(function () {
+// Si entra el administrador, 'panel.admin' lo lleva a la misma sección dentro de /admin
+Route::middleware(['auth', 'role:recepcionista,administrador', 'panel.admin'])->group(function () {
     Route::prefix('recepcion')->group(function () {
         // Dashboard principal
         Route::get('/', function () {
@@ -105,47 +103,12 @@ Route::middleware(['auth', 'role:recepcionista,administrador'])->group(function 
         Route::get('/buscar', [\App\Http\Controllers\Recepcion\BusquedaController::class, 'search'])
             ->name('recepcion.buscar');
 
-        // Rutas para propietarios
-        Route::prefix('propietarios')->name('propietarios.')->group(function () {
-            require __DIR__.'/propietarios/index.php';
-        });
-
         // Rutas para mascotas
         Route::prefix('mascotas')->name('mascotas.')->group(function () {
             require __DIR__.'/mascotas/index.php';
         });
 
-        // Rutas para profesionales - 
-        Route::prefix('profesionales')->name('profesionales.')->group(function () {
-            Route::get('/', [ProfesionalController::class, 'index'])->name('index');
-
-            require __DIR__.'/profesionales/index.php';
-        });
-        // Rutas para citas
-        Route::prefix('citas')->name('citas.')->group(function () {
-            require __DIR__.'/citas/index.php';
-        });
-
-        Route::get('/expedientes', [\App\Http\Controllers\Recepcion\ExpedienteController::class, 'index'])
-            ->name('recepcion.expedientes');
-
-        Route::get('/recetas', function () {
-            $medicos = Profesional::orderBy('nombre')->get(['rfc as id', 'nombre', 'especialidad']);
-            $mascotas = Mascota::with('propietario')
-                ->orderBy('nombre')
-                ->get(['id_mascota as id', 'nombre', 'especie', 'id_propietario']);
-            return view('dash.recepcion.recetas', compact('medicos','mascotas'));
-        })->name('recepcion.recetas');
-
-        // Rutas para honorarios
-        Route::prefix('honorarios')->name('honorarios.')->group(function () {
-            require __DIR__.'/honorarios/index.php';
-        });
-
-        // Rutas para hospitalizaciones
-        Route::prefix('hospitalizaciones')->name('hospitalizaciones.')->group(function () {
-            require __DIR__.'/hospitalizaciones/index.php';
-        });
+        require __DIR__.'/clinica/index.php';
     });
      
     

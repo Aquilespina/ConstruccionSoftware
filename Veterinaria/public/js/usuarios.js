@@ -59,7 +59,7 @@ class UserManager {
                     <td><span class="status-badge ${activo ? 'status-active' : 'status-inactive'}">${activo ? 'Activo' : 'Inactivo'}</span></td>
                     <td>
                         <button type="button" class="btn-outline" data-accion="editar" data-id="${id}">Editar</button>
-                        <button type="button" class="${activo ? 'btn-secondary' : 'btn-outline'}" data-accion="estado" data-id="${id}">${activo ? 'Desactivar' : 'Activar'}</button>
+                        <button type="button" class="${activo ? 'btn-danger' : 'btn-outline'}" data-accion="estado" data-id="${id}">${activo ? 'Desactivar' : 'Activar'}</button>
                     </td>
                 </tr>`;
         }).join('');

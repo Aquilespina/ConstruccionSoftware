@@ -1,0 +1,66 @@
+/* Estructura común de recepción y administración. Se carga después de los
+   estilos de cada pantalla para que menú, encabezado y márgenes no cambien. */
+* { font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; }
+html { scrollbar-gutter: stable; }
+body { background: #f9fafb; color: #1f2937; line-height: 1.5; }
+
+/* Menú: ocupa la ventana y se desplaza por su cuenta */
+.dashboard-container > .sidebar { position: sticky; top: 0; flex-shrink: 0; width: 260px; height: 100vh; height: 100dvh; z-index: 30; }
+.dashboard-container > .sidebar.collapsed { width: 70px; }
+.sidebar .sidebar-header, .sidebar .sidebar-footer { flex-shrink: 0; }
+.sidebar .sidebar-nav { flex: 1; min-height: 0; padding: 0.75rem; overflow-x: hidden; overflow-y: auto; scrollbar-width: thin; }
+.sidebar .nav-item { padding: 0.4rem 0.75rem; margin-bottom: 2px; }
+.sidebar .nav-item.active { background: var(--primary-dark, #047857); color: #fff; }
+.nav-group { padding: 0.75rem 0.75rem 0.25rem; font-size: 0.6875rem; font-weight: 600; letter-spacing: 0.05em; text-transform: uppercase; color: #6b7280; white-space: nowrap; overflow: hidden; }
+.sidebar.collapsed .nav-group { height: 1px; margin: 0.5rem 0; padding: 0; background: #e5e7eb; }
+
+/* Encabezado fijo y contenido */
+.dashboard-container > .main-content { min-width: 0; margin: 0; overflow: visible; }
+.main-content > .top-header { position: sticky; top: 0; z-index: 20; padding: 0.75rem 1.5rem; gap: 1rem; }
+.main-content > .content-area { padding: 1.5rem; overflow: visible; }
+.content-area .module { padding: 0 !important; min-height: 0 !important; background: transparent !important; }
+.content-area .module-title { font-size: 1.5rem; font-weight: 600; color: #1f2937; }
+.content-area .module-header { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 0.75rem; margin-bottom: 1.5rem; }
+.content-area .module-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 0.75rem; width: auto; }
+.content-area .module-actions a { text-decoration: none; }
+.content-area .module-actions :is(.btn-primary, .btn-secondary) { gap: 0.5rem; }
+.content-area .user-avatar { flex-shrink: 0; }
+.content-area .table-container { overflow-x: auto; }
+.top-header .page-title { font-size: 1.25rem; font-weight: 600; }
+.top-header .search-input { width: 280px; background-image: none; padding: 0.5rem 1rem 0.5rem 2.5rem; }
+.top-header .user-avatar { width: 36px; height: 36px; background: var(--primary-dark, #047857); }
+.top-header .user-profile { cursor: default; }
+
+:where(a, button, input, select, textarea):focus-visible { outline: 2px solid var(--primary, #059669); outline-offset: 2px; }
+
+@media (max-width: 1024px) {
+  .dashboard-container > .sidebar, .dashboard-container > .sidebar.collapsed { position: fixed; left: 0; width: 260px; transform: translateX(-100%); z-index: 50; }
+  .dashboard-container > .sidebar.open { transform: none; }
+  .sidebar.collapsed .nav-label, .sidebar.collapsed .sidebar-header-text { width: auto; opacity: 1; }
+  .dashboard-container > .overlay { z-index: 40; }
+}
+@media (max-width: 640px) {
+  .main-content > .top-header { flex-wrap: wrap; padding: 0.75rem 1rem; }
+  .top-header .header-right { display: contents; }
+  .top-header .search-container { display: block; order: 3; width: 100%; }
+  .top-header .search-input { width: 100%; }
+  .top-header #gs-panel { left: 0; min-width: 0; max-width: none; }
+  .main-content > .content-area { padding: 1rem; }
+}
+@media print {
+  .sidebar, .top-header { display: none !important; }
+}
+
+/* Cada perfil tiene su color: recepción verde (el de base) y administración azul.
+   Va en body para que también cambie dentro de las pantallas compartidas. */
+body.rol-admin { --primary: #2a5298; --primary-light: #4a74bd; --primary-dark: #1e3c72; --secondary: #2a5298; --marca-rgb: 42 82 152; }
+.rol-admin .sidebar { background: linear-gradient(180deg, #1e3c72 0%, #2a5298 100%); border-right: 0; color: #fff; }
+.rol-admin .sidebar .sidebar-header, .rol-admin .sidebar .sidebar-footer { border-color: rgb(255 255 255 / 0.15); }
+.rol-admin .sidebar .logo { background: rgb(255 255 255 / 0.15); }
+.rol-admin .sidebar :is(.brand-subtitle, .nav-group) { color: rgb(255 255 255 / 0.8); }
+.rol-admin .sidebar .sidebar-nav { scrollbar-color: rgb(255 255 255 / 0.45) transparent; }
+.rol-admin .sidebar :is(.nav-item, .logout-btn) { background: transparent; border-color: rgb(255 255 255 / 0.25); color: #fff; }
+.rol-admin .sidebar :is(.nav-item, .logout-btn):hover { background: rgb(255 255 255 / 0.12); }
+.rol-admin .sidebar .nav-item.active { background: rgb(255 255 255 / 0.2); box-shadow: inset 4px 0 0 #4caf50; }
+.rol-admin .sidebar :is(.nav-item, .logout-btn):focus-visible { outline-color: #fff; outline-offset: -2px; }
+.rol-admin .sidebar.collapsed .nav-group { background: rgb(255 255 255 / 0.25); }

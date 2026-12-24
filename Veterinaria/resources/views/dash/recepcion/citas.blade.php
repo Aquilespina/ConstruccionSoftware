@@ -1,9 +1,9 @@
 @extends('dash.recepcion')
 @section('page-title', 'Citas')
 @push('styles')
-  <link rel="stylesheet" href="{{ asset('css/recepcion/citas.css') }}">
-  <link rel="stylesheet" href="{{ asset('css/recepcion/form-validation.css') }}">
-  <link rel="stylesheet" href="{{ asset('css/recepcion/entity-detail.css') }}">
+  <link rel="stylesheet" href="{{ asset('css/recepcion/citas.css') }}?v={{ filemtime(public_path('css/recepcion/citas.css')) }}">
+  <link rel="stylesheet" href="{{ asset('css/recepcion/form-validation.css') }}?v={{ filemtime(public_path('css/recepcion/form-validation.css')) }}">
+  <link rel="stylesheet" href="{{ asset('css/recepcion/entity-detail.css') }}?v={{ filemtime(public_path('css/recepcion/entity-detail.css')) }}">
 @endpush
 @section('content')
 <section id="mod-citas" class="module active">
@@ -453,6 +453,6 @@ window.CITAS_CONFIG = {
     citasCalendario: @json($citasCalendario ?? [])
 };
 </script>
-<script src="{{ asset('js/recepcion/form-validation.js') }}"></script>
-<script src="{{ asset('js/recepcion/citas.js') }}"></script>
+<script src="{{ asset('js/recepcion/form-validation.js') }}?v={{ filemtime(public_path('js/recepcion/form-validation.js')) }}"></script>
+<script src="{{ asset('js/recepcion/citas.js') }}?v={{ filemtime(public_path('js/recepcion/citas.js')) }}"></script>
 @endsection

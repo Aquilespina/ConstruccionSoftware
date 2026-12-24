@@ -160,7 +160,7 @@
 .search-input:focus {
   outline: none;
   border-color: var(--primary, #059669);
-  box-shadow: 0 0 0 3px rgba(5, 150, 105, 0.1);
+  box-shadow: 0 0 0 3px rgb(var(--marca-rgb, 5 150 105) / 0.1);
 }
 
 .filter-actions {
@@ -306,7 +306,7 @@
   justify-content: center;
   font-size: 1.25rem;
   color: var(--primary, #059669);
-  box-shadow: 0 2px 6px rgba(5, 150, 105, 0.2);
+  box-shadow: 0 2px 6px rgb(var(--marca-rgb, 5 150 105) / 0.2);
 }
 
 .receta-info h4 {
@@ -539,7 +539,7 @@
 .form-control:focus {
   outline: none;
   border-color: var(--primary, #059669);
-  box-shadow: 0 0 0 4px rgba(5, 150, 105, 0.1);
+  box-shadow: 0 0 0 4px rgb(var(--marca-rgb, 5 150 105) / 0.1);
   transform: translateY(-1px);
 }
 
@@ -697,7 +697,7 @@
   background: linear-gradient(135deg, var(--primary, #059669) 0%, #6366f1 100%);
   color: white;
   border-color: var(--primary, #059669);
-  box-shadow: 0 2px 6px rgba(5, 150, 105, 0.3);
+  box-shadow: 0 2px 6px rgb(var(--marca-rgb, 5 150 105) / 0.3);
 }
 
 .pagination button:hover:not(.active) {

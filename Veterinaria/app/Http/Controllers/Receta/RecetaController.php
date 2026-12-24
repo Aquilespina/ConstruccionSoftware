@@ -455,7 +455,7 @@ class RecetaController extends Controller
             return 'expirada';
         }
 
-        if ($proxima->diffInDays($hoy) <= 3) {
+        if ($hoy->diffInDays($proxima) <= 3) {
             return 'por_vencer';
         }
 

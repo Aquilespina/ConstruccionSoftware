@@ -66,7 +66,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 <td>
                     <button type="button" class="btn-outline" data-accion="ver" data-id="${Number(m.id_mascota)}">Ver</button>
                     <button type="button" class="btn-outline" data-accion="editar" data-id="${Number(m.id_mascota)}">Editar</button>
-                    <button type="button" class="btn-secondary" data-accion="eliminar" data-id="${Number(m.id_mascota)}">Eliminar</button>
+                    <button type="button" class="btn-danger" data-accion="eliminar" data-id="${Number(m.id_mascota)}">Eliminar</button>
                 </td>
             </tr>`).join('') || vacia(8, mascotas.length ? 'Ninguna mascota coincide con el filtro' : 'No hay mascotas registradas');
     }
@@ -152,7 +152,7 @@ document.addEventListener('DOMContentLoaded', () => {
                     <td>${moneda(m.monto)}</td>
                     <td>${m.tipo === 'ingreso' ? insignia('Ingreso', 'active') : insignia('Gasto', 'inactive')}</td>
                     <td>${e(m.registrado_por || '—')}</td>
-                    <td>${m.id ? `<button type="button" class="btn-secondary" data-eliminar="${Number(m.id)}">Eliminar</button>` : '<a class="btn-outline" href="/recepcion/honorarios">Ver</a>'}</td>
+                    <td>${m.id ? `<button type="button" class="btn-danger" data-eliminar="${Number(m.id)}">Eliminar</button>` : '<a class="btn-outline" href="/admin/honorarios">Ver</a>'}</td>
                 </tr>`).join('') || vacia(7, 'No hay movimientos en este mes');
         });
     }
@@ -197,7 +197,7 @@ document.addEventListener('DOMContentLoaded', () => {
                     <td>
                         <button type="button" class="btn-outline" data-accion="editar" data-id="${id}">Editar</button>
                         <button type="button" class="btn-outline" data-accion="stock" data-id="${id}">Ajustar stock</button>
-                        <button type="button" class="${p.activo ? 'btn-secondary' : 'btn-outline'}" data-accion="estado" data-id="${id}">${p.activo ? 'Desactivar' : 'Activar'}</button>
+                        <button type="button" class="${p.activo ? 'btn-danger' : 'btn-outline'}" data-accion="estado" data-id="${id}">${p.activo ? 'Desactivar' : 'Activar'}</button>
                     </td>
                 </tr>`;
             }).join('') || vacia(7, 'No hay productos registrados');
@@ -278,41 +278,15 @@ document.addEventListener('DOMContentLoaded', () => {
         window.location.href = `/admin/reportes/${enlace.dataset.reporte}?desde=${desde}&hasta=${hasta}`;
     }));
 
-    // ── Buscador ─────────────────────────────────────────────────────
-    const buscador = $('panelBuscar');
-    const resultados = $('panelResultados');
-    let espera;
-    buscador.addEventListener('input', () => {
-        clearTimeout(espera);
-        const texto = buscador.value.trim();
-        resultados.hidden = true;
-        if (texto.length < 2) return;
-        espera = setTimeout(async () => {
-            try {
-                const { grupos } = await pedir(`/recepcion/buscar?q=${encodeURIComponent(texto)}`);
-                if (texto !== buscador.value.trim()) return;
-                resultados.innerHTML = grupos.map((g) => `<strong>${e(g.modulo)}</strong>${g.items.map((i) =>
-                    `<a href="${e(i.url)}"${g.modulo === 'Mascotas' ? ' data-mascotas' : ''}>${e(i.titulo)}<small>${e(i.subtitulo)}</small></a>`).join('')}`).join('')
-                    || '<p>Sin resultados</p>';
-            } catch (error) {
-                resultados.textContent = error.message;
-            }
-            resultados.hidden = false;
-        }, 300);
-    });
-    // Las mascotas se abren en el propio panel, no en la pantalla de recepción
-    resultados.addEventListener('click', (ev) => {
-        if (!ev.target.closest('[data-mascotas]')) return;
-        ev.preventDefault();
-        resultados.hidden = true;
-        $('mascotasPersona').value = '';
-        $('mascotasTexto').value = buscador.value.trim();
-        document.querySelector('.nav-item[data-target="mascotas"]').click();
-    });
-    buscador.addEventListener('keydown', (ev) => { if (ev.key === 'Escape') resultados.hidden = true; });
-    document.addEventListener('click', (ev) => { if (!ev.target.closest('.search-container')) resultados.hidden = true; });
+    // Al llegar desde el buscador, la lista de mascotas ya sale filtrada
+    const buscada = new URLSearchParams(window.location.search).get('q');
+    if (buscada) {
+        $('mascotasTexto').value = buscada;
+        window.history.replaceState(null, '', window.location.pathname + window.location.hash);
+    }
 
     // Cada módulo se carga al abrirlo, para mostrar siempre lo último registrado
     const cargas = { mascotas: cargarMascotas, finanzas: cargarFinanzas, inventario: cargarInventario };
-    document.querySelectorAll('.nav-item[data-target]').forEach((item) => item.addEventListener('click', () => cargas[item.dataset.target]?.()));
+    document.addEventListener('panel:modulo', (ev) => cargas[ev.detail]?.());
+    cargas[window.location.hash.slice(1)]?.();
 });

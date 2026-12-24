@@ -26,7 +26,7 @@
   }
 
   .dashboard-action-btn-primary {
-    background: linear-gradient(135deg, #2563eb, #1d4ed8);
+    background: linear-gradient(135deg, var(--primary), var(--primary-dark));
     color: #fff;
   }
 

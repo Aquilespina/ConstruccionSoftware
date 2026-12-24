@@ -52,12 +52,12 @@ body {
 }
 
 .btn-primary {
-    background-color: #3b82f6;
+    background-color: var(--primary, #059669);
     color: white;
 }
 
 .btn-primary:hover {
-    background-color: #2563eb;
+    background-color: var(--primary-dark, #047857);
     transform: translateY(-1px);
     box-shadow: 0 4px 8px rgba(59, 130, 246, 0.3);
 }
@@ -74,8 +74,8 @@ body {
 
 .btn-outline {
     background-color: transparent;
-    color: #3b82f6;
-    border: 1px solid #3b82f6;
+    color: var(--primary, #059669);
+    border: 1px solid var(--primary, #059669);
 }
 
 .btn-outline:hover {
@@ -175,7 +175,7 @@ body {
 
 .search-input:focus {
     outline: none;
-    border-color: #3b82f6;
+    border-color: var(--primary, #059669);
     box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.1);
 }
 
@@ -196,7 +196,7 @@ body {
 
 .filter-select:focus {
     outline: none;
-    border-color: #3b82f6;
+    border-color: var(--primary, #059669);
 }
 
 /* Tabla de datos */
@@ -472,7 +472,7 @@ body {
     background: white;
     padding: 8px 12px;
     border-radius: 6px;
-    border: 2px solid #3b82f6;
+    border: 2px solid var(--primary, #059669);
     margin-top: 10px;
 }
 
@@ -483,7 +483,7 @@ body {
 }
 
 #subtotal-display {
-    color: #3b82f6;
+    color: var(--primary, #059669);
     font-size: 16px;
 }
 
@@ -607,7 +607,7 @@ body {
 
 .form-control:focus {
     outline: none;
-    border-color: #3b82f6;
+    border-color: var(--primary, #059669);
     box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.1);
 }
 

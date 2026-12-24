@@ -1,7 +1,7 @@
 @extends('dash.recepcion')
 @section('page-title', 'Hospitalizaciones')
 @push('styles')
-  <link rel="stylesheet" href="{{ asset('css/recepcion/hospitalizaciones.css') }}">
+  <link rel="stylesheet" href="{{ asset('css/recepcion/hospitalizaciones.css') }}?v={{ filemtime(public_path('css/recepcion/hospitalizaciones.css')) }}">
 @endpush
 @section('content')
 <section id="mod-hospitalizaciones" class="module active">
@@ -44,7 +44,7 @@
                 <div class="stat-icon icon-green">A</div>
             </div>
             <div class="stat-value">{{ $stats['alta_mes'] }}</div>
-            <div class="stat-change">{{ now()->format('F Y') }}</div>
+            <div class="stat-change">{{ ucfirst(now()->locale('es')->translatedFormat('F Y')) }}</div>
         </div>
         <div class="stat-card">
             <div class="stat-header">

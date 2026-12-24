@@ -1,11 +1,11 @@
 @extends('dash.recepcion')
 
-@section('page-title', 'Gestión de Profesionales')
+@section('page-title', 'Profesionales')
 
 @push('styles')
-  <link rel="stylesheet" href="{{ asset('css/recepcion/medicos.css') }}">
-  <link rel="stylesheet" href="{{ asset('css/recepcion/form-validation.css') }}">
-  <link rel="stylesheet" href="{{ asset('css/recepcion/entity-detail.css') }}">
+  <link rel="stylesheet" href="{{ asset('css/recepcion/medicos.css') }}?v={{ filemtime(public_path('css/recepcion/medicos.css')) }}">
+  <link rel="stylesheet" href="{{ asset('css/recepcion/form-validation.css') }}?v={{ filemtime(public_path('css/recepcion/form-validation.css')) }}">
+  <link rel="stylesheet" href="{{ asset('css/recepcion/entity-detail.css') }}?v={{ filemtime(public_path('css/recepcion/entity-detail.css')) }}">
   <style>
     /* Estilos generales */
     :root {
@@ -174,7 +174,7 @@
     .search-input:focus, .filter-select:focus, .form-control:focus {
       outline: none;
       border-color: var(--primary);
-      box-shadow: 0 0 0 3px rgba(5, 150, 105, 0.1);
+      box-shadow: 0 0 0 3px rgb(var(--marca-rgb, 5 150 105) / 0.1);
     }
 
     /* Tabla */

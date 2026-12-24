@@ -226,7 +226,7 @@
                 <tbody>
                     @forelse($masAntiguos as $h)
                     @php
-                        $dias = (int) now()->startOfDay()->diffInDays(\Carbon\Carbon::parse($h->fecha_ingreso)->startOfDay());
+                        $dias = (int) now()->startOfDay()->diffInDays(\Carbon\Carbon::parse($h->fecha_ingreso)->startOfDay(), true);
                         $diasColor = $dias > 60 ? '#dc2626' : ($dias > 30 ? '#d97706' : '#059669');
                     @endphp
                     <tr>
