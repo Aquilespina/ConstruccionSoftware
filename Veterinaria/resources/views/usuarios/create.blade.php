@@ -1,5 +1,6 @@
-<!-- Formulario para agregar usuario -->
-<form id="userForm" method="POST" action="{{ route('usuarios.store') }}" class="user-form">
+<!-- Formulario para crear y editar usuarios -->
+<h3 class="form-section-title" id="userFormTitle">Nuevo Usuario</h3>
+<form id="userForm" method="POST" action="{{ route('usuarios.store') }}" class="user-form" autocomplete="off">
     @csrf
     <div class="form-row">
         <div class="form-group">
@@ -14,12 +15,12 @@
     
     <div class="form-row">
         <div class="form-group">
-            <label for="password">Contraseña *</label>
-            <input type="password" id="password" name="password" class="form-control" required>
+            <label for="password" id="passwordLabel">Contraseña *</label>
+            <input type="password" id="password" name="password" class="form-control" minlength="8" autocomplete="new-password" required>
         </div>
         <div class="form-group">
-            <label for="password_confirmation">Confirmar Contraseña *</label>
-            <input type="password" id="password_confirmation" name="password_confirmation" class="form-control" required>
+            <label for="password_confirmation" id="passwordConfirmationLabel">Confirmar Contraseña *</label>
+            <input type="password" id="password_confirmation" name="password_confirmation" class="form-control" minlength="8" autocomplete="new-password" required>
         </div>
     </div>
     
@@ -46,7 +47,7 @@
         <button type="submit" class="btn-primary">
             <i class="fas fa-save"></i> Guardar Usuario
         </button>
-        <button type="button" class="btn-secondary" onclick="hideUserForm()">
+        <button type="button" class="btn-secondary" id="cancelarUsuario">
             <i class="fas fa-times"></i> Cancelar
         </button>
     </div>

@@ -26,6 +26,21 @@ class RoleMiddleware
         $user = Auth::user();
         $userRole = data_get($user, 'tipo_permiso');
 
+        // Una cuenta desactivada pierde el acceso aunque tuviera la sesión abierta
+        if (data_get($user, 'estado') !== 'activo') {
+            Auth::logout();
+            $request->session()->invalidate();
+            $request->session()->regenerateToken();
+
+            if ($request->expectsJson()) {
+                abort(401, 'Tu cuenta está desactivada. Contacta al administrador.');
+            }
+
+            return redirect()->route('login')->withErrors([
+                'correo_electronico' => 'Tu cuenta está desactivada. Contacta al administrador.',
+            ]);
+        }
+
         // Si el usuario no tiene rol asignado, niega acceso de forma controlada
         if ($userRole === null || $userRole === '') {
             abort(403, 'Tu usuario no tiene un rol asignado. Contacta al administrador.');

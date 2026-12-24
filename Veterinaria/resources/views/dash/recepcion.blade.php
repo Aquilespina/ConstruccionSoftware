@@ -135,6 +135,13 @@
       </div>
 
       <nav class="sidebar-nav">
+        @if (optional(Auth::user())->tipo_permiso === 'administrador')
+        <a href="{{ route('admin.home') }}" class="nav-item">
+          <span class="nav-icon">⚙️</span>
+          <span class="nav-label">Panel de administración</span>
+        </a>
+        @endif
+
         <!-- Inicio -->
         <a href="{{ route('recepcion.home') }}"
            class="nav-item {{ request()->routeIs('recepcion.home') ? 'active' : '' }}">

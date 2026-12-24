@@ -1,242 +1,199 @@
-// Gestión de Usuarios - JavaScript específico
+// Gestión de Usuarios (panel de administración)
 class UserManager {
     constructor() {
-        this.init();
+        this.form = document.getElementById('userForm');
+        this.tbody = document.getElementById('usersTableBody');
+        this.urlBase = this.form.action;
+        this.usuarios = [];
+        this.editandoId = null;
+
+        this.form.addEventListener('submit', (e) => {
+            e.preventDefault();
+            this.guardar();
+        });
+        document.getElementById('nuevoUsuario').addEventListener('click', () => this.abrirFormulario());
+        document.getElementById('cancelarUsuario').addEventListener('click', () => this.cerrarFormulario());
+        this.tbody.addEventListener('click', (e) => {
+            const boton = e.target.closest('button[data-accion]');
+            if (!boton) return;
+            const usuario = this.usuarios.find((u) => String(u.id_usuario) === boton.dataset.id);
+            if (!usuario) return;
+            if (boton.dataset.accion === 'editar') this.abrirFormulario(usuario);
+            else this.cambiarEstado(usuario, boton);
+        });
+
+        this.cargar();
     }
 
-    init() {
-        console.log('UserManager inicializado'); // Para debug
-        this.loadUsers();
-        this.setupEventListeners();
-    }
-
-    setupEventListeners() {
-        // Manejar envío del formulario
-        const userForm = document.getElementById('userForm');
-        if (userForm) {
-            userForm.addEventListener('submit', (e) => {
-                e.preventDefault();
-                this.addUser();
-            });
+    // Algunos hostings bloquean PUT y PATCH: se envían como POST con _method
+    async pedir(url, datos = null, metodo = 'GET') {
+        const opciones = {
+            headers: {
+                Accept: 'application/json',
+                'X-Requested-With': 'XMLHttpRequest',
+                'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').content,
+            },
+        };
+        if (datos) {
+            if (metodo !== 'POST') datos.set('_method', metodo);
+            opciones.method = 'POST';
+            opciones.body = datos;
         }
+
+        const respuesta = await fetch(url, opciones);
+        if (respuesta.status === 401 || respuesta.status === 419) {
+            throw new Error('Tu sesión terminó. Recarga la página e inicia sesión de nuevo.');
+        }
+        const json = await respuesta.json().catch(() => ({}));
+        if (!respuesta.ok) {
+            throw new Error(json.errors
+                ? Object.values(json.errors).flat().join(' ')
+                : 'No se pudo completar la operación.');
+        }
+        return json;
     }
 
-    // Cargar usuarios
-    async loadUsers() {
-        console.log('Cargando usuarios...'); // Para debug
-        
+    async cargar() {
         try {
-            const response = await fetch('/usuarios', {
-                headers: {
-                    'X-Requested-With': 'XMLHttpRequest',
-                    'Accept': 'application/json'
-                }
-            });
-
-            console.log('Respuesta del servidor:', response); // Para debug
-
-            if (!response.ok) {
-                throw new Error(`Error HTTP: ${response.status}`);
-            }
-
-            const data = await response.json();
-            console.log('Datos recibidos:', data); // Para debug
-            
-            this.renderUsers(data);
+            this.usuarios = await this.pedir(this.urlBase);
+            this.pintar();
         } catch (error) {
-            console.error('Error al cargar usuarios:', error);
-            this.showMessage('Error al cargar los usuarios: ' + error.message, 'error');
-            this.renderUsers([]); // Mostrar tabla vacía en caso de error
+            this.tbody.innerHTML = '<tr><td colspan="6" style="text-align: center;">No se pudieron cargar los usuarios</td></tr>';
+            this.mostrarMensaje(error.message, 'error');
         }
     }
 
-    // Renderizar usuarios en la tabla
-    renderUsers(users) {
-        const tbody = document.getElementById('usersTableBody');
-        
-        if (!users || users.length === 0) {
-            tbody.innerHTML = '<tr><td colspan="6" style="text-align: center;">No hay usuarios registrados</td></tr>';
+    pintar() {
+        if (this.usuarios.length === 0) {
+            this.tbody.innerHTML = '<tr><td colspan="6" style="text-align: center;">No hay usuarios registrados</td></tr>';
             return;
         }
 
-        tbody.innerHTML = users.map(user => {
-            // Usar las propiedades de la tabla 'usuario'
-            const userName = user.nombre_usuario || 'Sin nombre';
-            const userEmail = user.correo_electronico;
-            const userRole = user.tipo_permiso || 'Sin rol';
-            const userStatus = user.estado; // Ya es string gracias al accessor
-            // Usar la fecha correcta
-            const userDate = user.fecha_creacion || user.created_at;
-
+        const e = UserManager.escapar;
+        this.tbody.innerHTML = this.usuarios.map((u) => {
+            const activo = u.estado === 'activo';
+            const id = Number(u.id_usuario);
             return `
                 <tr>
                     <td>
                         <div style="display: flex; align-items: center; gap: 8px;">
-                            <div class="user-avatar" style="width: 32px; height: 32px; font-size: 12px;">
-                                ${this.getInitials(userName)}
-                            </div>
-                            ${userName}
+                            <div class="user-avatar" style="width: 32px; height: 32px; font-size: 12px;">${e(this.iniciales(u.nombre_usuario))}</div>
+                            ${e(u.nombre_usuario)}
                         </div>
                     </td>
-                    <td>${userEmail}</td>
-                    <td>${this.getRoleText(userRole)}</td>
-                    <td>${this.formatDate(userDate)}</td>
+                    <td>${e(u.correo_electronico)}</td>
+                    <td>${e(this.textoRol(u.tipo_permiso))}</td>
+                    <td>${e(this.formatearFecha(u.created_at))}</td>
+                    <td><span class="status-badge ${activo ? 'status-active' : 'status-inactive'}">${activo ? 'Activo' : 'Inactivo'}</span></td>
                     <td>
-                        <span class="status-badge ${userStatus === 'activo' ? 'status-active' : 'status-inactive'}">
-                            ${userStatus}
-                        </span>
+                        <button type="button" class="btn-outline" data-accion="editar" data-id="${id}">Editar</button>
+                        <button type="button" class="${activo ? 'btn-secondary' : 'btn-outline'}" data-accion="estado" data-id="${id}">${activo ? 'Desactivar' : 'Activar'}</button>
                     </td>
-                    <td>
-                        <button class="btn-outline" style="padding: 4px 8px; font-size: 12px;" 
-                                onclick="userManager.editUser(${user.id_usuario})">Editar</button>
-                        <button class="btn-secondary" style="padding: 4px 8px; font-size: 12px;" 
-                                onclick="userManager.deleteUser(${user.id_usuario})">Eliminar</button>
-                    </td>
-                </tr>
-            `;
+                </tr>`;
         }).join('');
     }
 
-    // Agregar usuario
-    async addUser() {
-        const form = document.getElementById('userForm');
-        const formData = new FormData(form);
+    abrirFormulario(usuario = null) {
+        this.form.reset();
+        this.editandoId = usuario ? usuario.id_usuario : null;
+        const campos = this.form.elements;
 
-        try {
-            const response = await fetch(form.action, {
-                method: 'POST',
-                body: formData,
-                headers: {
-                    'X-Requested-With': 'XMLHttpRequest',
-                    'X-CSRF-TOKEN': document.querySelector('input[name="_token"]').value
-                }
-            });
-
-            const data = await response.json();
-
-            if (response.ok) {
-                this.showMessage(data.message, 'success');
-                form.reset();
-                this.loadUsers(); // Recargar la tabla
-                this.hideUserForm();
-            } else {
-                let errorMessage = 'Errores en el formulario: ';
-                if (data.errors) {
-                    for (const field in data.errors) {
-                        errorMessage += data.errors[field].join(', ') + ' ';
-                    }
-                } else {
-                    errorMessage = data.message || 'Error al agregar el usuario';
-                }
-                this.showMessage(errorMessage, 'error');
-            }
-        } catch (error) {
-            console.error('Error al agregar usuario:', error);
-            this.showMessage('Error al agregar el usuario', 'error');
+        if (usuario) {
+            campos.nombre_usuario.value = usuario.nombre_usuario;
+            campos.correo_electronico.value = usuario.correo_electronico;
+            campos.tipo_permiso.value = usuario.tipo_permiso || '';
+            campos.estado.value = usuario.estado;
         }
+        campos.password.required = !usuario;
+        campos.password_confirmation.required = !usuario;
+        document.getElementById('userFormTitle').textContent = usuario ? 'Editar Usuario' : 'Nuevo Usuario';
+        document.getElementById('passwordLabel').textContent = usuario
+            ? 'Nueva contraseña (déjala vacía para no cambiarla)'
+            : 'Contraseña *';
+        document.getElementById('passwordConfirmationLabel').textContent = usuario
+            ? 'Confirmar nueva contraseña'
+            : 'Confirmar Contraseña *';
+
+        const contenedor = document.getElementById('userFormContainer');
+        contenedor.style.display = 'block';
+        contenedor.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        campos.nombre_usuario.focus({ preventScroll: true });
     }
 
-    // Mostrar mensajes
-    showMessage(message, type) {
-        const container = document.getElementById('messageContainer');
-        const alertClass = type === 'success' ? 'alert-success' : 'alert-error';
-        
-        container.innerHTML = `<div class="alert ${alertClass}">${message}</div>`;
-        
-        // Ocultar mensaje después de 5 segundos
-        setTimeout(() => {
-            container.innerHTML = '';
-        }, 5000);
-    }
-
-    // Funciones auxiliares
-    getInitials(name) {
-        if (!name) return '??';
-        return name.split(' ')
-            .map(part => part.charAt(0))
-            .join('')
-            .toUpperCase()
-            .substring(0, 2);
-    }
-
-    formatDate(dateString) {
-        if (!dateString) return 'N/A';
-        
-        try {
-            const options = { day: 'numeric', month: 'short', year: 'numeric' };
-            const date = new Date(dateString);
-            return date.toLocaleDateString('es-ES', options);
-        } catch (error) {
-            return 'Fecha inválida';
-        }
-    }
-
-    getRoleText(role) {
-        const roles = {
-            'administrador': 'Administrador',
-            'medico': 'Médico',
-            'recepcionista': 'Recepcionista'
-        };
-        return roles[role] || role;
-    }
-
-    // Funciones de UI
-    showUserForm() {
-        document.getElementById('userFormContainer').style.display = 'block';
-    }
-
-    hideUserForm() {
+    cerrarFormulario() {
+        this.form.reset();
+        this.editandoId = null;
         document.getElementById('userFormContainer').style.display = 'none';
-        document.getElementById('messageContainer').innerHTML = '';
     }
 
-    // Placeholder para editar y eliminar
-    editUser(id) {
-        alert(`Editar usuario con ID: ${id}`);
-        // Implementar lógica de edición
-    }
-
-    async deleteUser(id) {
-        if (confirm('¿Estás seguro de que deseas eliminar este usuario?')) {
-            try {
-                // Implementar lógica de eliminación
-                const response = await fetch(`/usuarios/${id}`, {
-                    method: 'DELETE',
-                    headers: {
-                        'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').content,
-                        'X-Requested-With': 'XMLHttpRequest'
-                    }
-                });
-
-                if (response.ok) {
-                    this.showMessage('Usuario eliminado correctamente', 'success');
-                    this.loadUsers();
-                } else {
-                    this.showMessage('Error al eliminar el usuario', 'error');
-                }
-            } catch (error) {
-                console.error('Error al eliminar usuario:', error);
-                this.showMessage('Error al eliminar el usuario', 'error');
-            }
+    async guardar() {
+        const boton = this.form.querySelector('button[type="submit"]');
+        boton.disabled = true;
+        try {
+            const datos = new FormData(this.form);
+            const json = this.editandoId
+                ? await this.pedir(`${this.urlBase}/${this.editandoId}`, datos, 'PUT')
+                : await this.pedir(this.urlBase, datos, 'POST');
+            this.cerrarFormulario();
+            this.mostrarMensaje(json.message, 'success');
+            await this.cargar();
+        } catch (error) {
+            this.mostrarMensaje(error.message, 'error');
+        } finally {
+            boton.disabled = false;
         }
+    }
+
+    async cambiarEstado(usuario, boton) {
+        const estado = usuario.estado === 'activo' ? 'inactivo' : 'activo';
+        if (estado === 'inactivo' && !confirm(`¿Desactivar a ${usuario.nombre_usuario}? No podrá iniciar sesión hasta que lo actives de nuevo.`)) {
+            return;
+        }
+
+        boton.disabled = true;
+        try {
+            const datos = new FormData();
+            datos.set('estado', estado);
+            const json = await this.pedir(`${this.urlBase}/${usuario.id_usuario}/estado`, datos, 'PATCH');
+            this.mostrarMensaje(json.message, 'success');
+            await this.cargar();
+        } catch (error) {
+            this.mostrarMensaje(error.message, 'error');
+            boton.disabled = false;
+        }
+    }
+
+    mostrarMensaje(mensaje, tipo) {
+        const contenedor = document.getElementById('messageContainer');
+        const alerta = document.createElement('div');
+        alerta.className = `alert ${tipo === 'success' ? 'alert-success' : 'alert-error'}`;
+        alerta.setAttribute('role', 'alert');
+        alerta.textContent = mensaje;
+        contenedor.replaceChildren(alerta);
+        alerta.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        setTimeout(() => alerta.remove(), 8000);
+    }
+
+    static escapar(texto) {
+        const mapa = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
+        return String(texto ?? '').replace(/[&<>"']/g, (c) => mapa[c]);
+    }
+
+    iniciales(nombre) {
+        return (nombre || '??').split(' ').map((p) => p.charAt(0)).join('').toUpperCase().substring(0, 2);
+    }
+
+    formatearFecha(fecha) {
+        return fecha
+            ? new Date(fecha).toLocaleDateString('es-MX', { day: 'numeric', month: 'short', year: 'numeric' })
+            : 'Sin registro';
+    }
+
+    textoRol(rol) {
+        return { administrador: 'Administrador', medico: 'Médico', recepcionista: 'Recepcionista' }[rol] || 'Sin rol';
     }
 }
 
-// Inicializar cuando el DOM esté listo
-document.addEventListener('DOMContentLoaded', function() {
-    console.log('DOM cargado, inicializando UserManager...'); // Para debug
+document.addEventListener('DOMContentLoaded', () => {
     window.userManager = new UserManager();
 });
-
-// Funciones globales para acceso desde HTML
-function showUserForm() {
-    if (window.userManager) {
-        window.userManager.showUserForm();
-    }
-}
-
-function hideUserForm() {
-    if (window.userManager) {
-        window.userManager.hideUserForm();
-    }
-}

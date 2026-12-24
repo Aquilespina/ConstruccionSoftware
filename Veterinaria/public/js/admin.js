@@ -4,7 +4,7 @@
       const sidebar = document.getElementById('sidebar');
       const toggleSidebar = document.getElementById('toggleSidebar');
       const overlay = document.getElementById('overlay');
-      const navItems = document.querySelectorAll('.nav-item');
+      const navItems = document.querySelectorAll('.nav-item[data-target]');
       const modules = document.querySelectorAll('.module');
       const pageTitle = document.getElementById('pageTitle');
       
@@ -45,6 +45,13 @@
         });
       });
       
+      // Botones que abren una sección del menú
+      document.querySelectorAll('[data-abrir]').forEach(boton => {
+        boton.addEventListener('click', () => {
+          document.querySelector(`.nav-item[data-target="${boton.dataset.abrir}"]`)?.click();
+        });
+      });
+
       // Manejo de tabs
       const tabButtons = document.querySelectorAll('.tab-button');
       tabButtons.forEach(button => {
