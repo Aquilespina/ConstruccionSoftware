@@ -208,6 +208,23 @@ test('quien administra no puede quitarse su propio acceso', function () {
     $this->putJson($url, datosUsuario($propios + ['tipo_permiso' => 'administrador']))->assertOk();
 });
 
+test('una cuenta de administrador no se puede desactivar', function () {
+    $otro = User::create(datosUsuario([
+        'correo_electronico' => 'otro@example.com', 'nombre_usuario' => 'otro',
+        'password' => 'clave-original', 'tipo_permiso' => 'administrador',
+    ]));
+    $url = "/usuarios/{$otro->id_usuario}";
+    $datos = ['correo_electronico' => 'otro@example.com', 'nombre_usuario' => 'otro', 'estado' => 'inactivo'];
+
+    $this->actingAs($this->admin)->patchJson("$url/estado", ['estado' => 'inactivo'])->assertJsonValidationErrors('estado');
+    $this->putJson($url, datosUsuario($datos + ['tipo_permiso' => 'administrador']))->assertJsonValidationErrors('estado');
+    expect($otro->fresh()->estado)->toBe('activo');
+
+    // Al dejar de ser administrador, sí se puede
+    $this->putJson($url, datosUsuario($datos + ['tipo_permiso' => 'recepcionista']))->assertOk();
+    expect($otro->fresh()->estado)->toBe('inactivo');
+});
+
 test('el menú del administrador nunca sale de su panel', function () {
     $html = $this->actingAs($this->admin)->get('/admin')->assertOk()->assertDontSee('Recepción</div>', false)->getContent();
     preg_match_all('/<a class="nav-item[^>]*href="([^"]+)"/s', $html, $enlaces);

@@ -12,6 +12,7 @@ class UserManager {
             this.guardar();
         });
         document.getElementById('nuevoUsuario').addEventListener('click', () => this.abrirFormulario());
+        this.form.elements.tipo_permiso.addEventListener('change', () => this.ajustarEstado());
         document.getElementById('cancelarUsuario').addEventListener('click', () => this.cerrarFormulario());
         this.tbody.addEventListener('click', (e) => {
             const boton = e.target.closest('button[data-accion]');
@@ -45,6 +46,8 @@ class UserManager {
         this.tbody.innerHTML = this.usuarios.map((u) => {
             const activo = u.estado === 'activo';
             const id = Number(u.id_usuario);
+            // Una cuenta de administrador no se desactiva; si ya estaba inactiva, sí se puede activar
+            const conEstado = !activo || u.tipo_permiso !== 'administrador';
             return `
                 <tr>
                     <td>
@@ -59,7 +62,7 @@ class UserManager {
                     <td><span class="status-badge ${activo ? 'status-active' : 'status-inactive'}">${activo ? 'Activo' : 'Inactivo'}</span></td>
                     <td>
                         <button type="button" class="btn-secondary" data-accion="editar" data-id="${id}">Editar</button>
-                        <button type="button" class="${activo ? 'btn-danger' : 'btn-outline'}" data-accion="estado" data-id="${id}">${activo ? 'Desactivar' : 'Activar'}</button>
+                        ${conEstado ? `<button type="button" class="${activo ? 'btn-danger' : 'btn-outline'}" data-accion="estado" data-id="${id}">${activo ? 'Desactivar' : 'Activar'}</button>` : ''}
                     </td>
                 </tr>`;
         }).join('');
@@ -76,6 +79,7 @@ class UserManager {
             campos.tipo_permiso.value = usuario.tipo_permiso || '';
             campos.estado.value = usuario.estado;
         }
+        this.ajustarEstado();
         campos.password.required = !usuario;
         campos.password_confirmation.required = !usuario;
         document.getElementById('userFormTitle').textContent = usuario ? 'Editar Usuario' : 'Nuevo Usuario';
@@ -90,6 +94,14 @@ class UserManager {
         contenedor.style.display = 'block';
         contenedor.scrollIntoView({ behavior: 'smooth', block: 'center' });
         campos.nombre_usuario.focus({ preventScroll: true });
+    }
+
+    // El rol Administrador solo admite el estado «Activo»
+    ajustarEstado() {
+        const { tipo_permiso: rol, estado } = this.form.elements;
+        const esAdministrador = rol.value === 'administrador';
+        estado.querySelector('option[value="inactivo"]').disabled = esAdministrador;
+        if (esAdministrador) estado.value = 'activo';
     }
 
     cerrarFormulario() {
