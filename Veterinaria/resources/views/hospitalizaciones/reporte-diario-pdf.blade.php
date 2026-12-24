@@ -73,7 +73,7 @@
         </td>
         <td style="text-align:right; vertical-align:top;">
             <div class="hdr-gen">Generado: {{ date('d/m/Y H:i') }}</div>
-            <div class="hdr-gen">Clinica Veterinaria</div>
+            <div class="hdr-gen">{{ $clinica['nombre'] }}</div>
         </td>
     </tr>
 </table>
@@ -196,7 +196,7 @@
 </table>
 
 <div class="pdf-footer">
-    Reporte generado el {{ date('d/m/Y') }} a las {{ date('H:i') }} &nbsp;&middot;&nbsp; Clinica Veterinaria &mdash; Sistema de Gestion Hospitalaria
+    Reporte generado el {{ date('d/m/Y') }} a las {{ date('H:i') }} &nbsp;&middot;&nbsp; {{ $clinica['nombre'] }} &mdash; Sistema de Gestion Hospitalaria
 </div>
 </body>
 </html>

@@ -5,15 +5,20 @@ namespace App\Http\Controllers\Auth;
 use App\Http\Controllers\Controller;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Cookie;
 
 class LoginController extends Controller
 {
-    public function showLoginForm()
+    private const COOKIE_CORREO = 'correo_recordado';
+
+    public function showLoginForm(Request $request)
     {
         if (Auth::check()) {
             return $this->redirectByRole(Auth::user()->tipo_permiso);
         }
-        return view('auth.login');
+        return view('auth.login', [
+            'correoRecordado' => $request->cookie(self::COOKIE_CORREO),
+        ]);
     }
 
     public function login(Request $request)
@@ -34,6 +39,12 @@ class LoginController extends Controller
 
         if ($attempt) {
             $request->session()->regenerate();
+
+            // Conserva solo el correo (nunca la contraseña) para el próximo inicio de sesión
+            Cookie::queue($remember
+                ? Cookie::forever(self::COOKIE_CORREO, $credentials['correo_electronico'])
+                : Cookie::forget(self::COOKIE_CORREO));
+
             $role = Auth::user()->tipo_permiso;
             return $this->redirectByRole($role);
         }

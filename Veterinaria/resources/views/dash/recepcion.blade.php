@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Panel Recepción - VetClinic</title>
+  <title>Panel Recepción - {{ $clinica['nombre'] }}</title>
   <link rel="stylesheet" href="{{ asset('css/recepcion.css') }}">
   @stack('styles')
   <meta name="csrf-token" content="{{ csrf_token() }}">
@@ -129,12 +129,19 @@
       <div class="sidebar-header">
         <div class="logo">🩺</div>
         <div class="sidebar-header-text">
-          <div class="brand-name">VetClinic</div>
+          <div class="brand-name">{{ $clinica['nombre'] }}</div>
           <div class="brand-subtitle">Recepción</div>
         </div>
       </div>
 
       <nav class="sidebar-nav">
+        @if (optional(Auth::user())->tipo_permiso === 'administrador')
+        <a href="{{ route('admin.home') }}" class="nav-item">
+          <span class="nav-icon">⚙️</span>
+          <span class="nav-label">Panel de administración</span>
+        </a>
+        @endif
+
         <!-- Inicio -->
         <a href="{{ route('recepcion.home') }}"
            class="nav-item {{ request()->routeIs('recepcion.home') ? 'active' : '' }}">

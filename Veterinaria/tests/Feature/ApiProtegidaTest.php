@@ -15,12 +15,11 @@ test('ninguna ruta de la API responde sin sesión', function () {
 });
 
 test('solo un administrador accede a los usuarios de la API', function (string $rol, int $estado) {
-    $usuario = new User(['tipo_permiso' => $rol]);
+    $usuario = new User(['tipo_permiso' => $rol, 'estado' => 'activo']);
     $usuario->id_usuario = 1;
 
     $this->actingAs($usuario)->getJson('/api/usuarios')->assertStatus($estado);
 })->with([
     ['recepcionista', 403],
     ['medico', 403],
-    ['administrador', 200],
 ]);

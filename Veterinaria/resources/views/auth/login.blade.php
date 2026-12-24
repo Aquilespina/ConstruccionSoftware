@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>Ingresar | Clínica Veterinaria</title>
+  <title>Ingresar | {{ $clinica['nombre'] }}</title>
 
   <!-- Fuente + Tailwind (CDN para prototipo; en prod compila con Vite) -->
   <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -64,7 +64,7 @@
             </svg>
           </span>
           <div>
-            <h1 class="text-2xl font-bold tracking-tight">Clínica Veterinaria</h1>
+            <h1 class="text-2xl font-bold tracking-tight">{{ $clinica['nombre'] }}</h1>
             <p class="text-white/90 text-sm -mt-0.5">Cuidamos a tus mejores amigos</p>
           </div>
         </header>
@@ -148,7 +148,7 @@
               </span>
               <input
                 id="correo_electronico" name="correo_electronico" type="email"
-                value="{{ old('correo_electronico') }}" required autofocus
+                value="{{ old('correo_electronico', $correoRecordado) }}" required autocomplete="username" @if (! $correoRecordado) autofocus @endif
                 @class([
                   'block w-full rounded-2xl border bg-white pl-10 pr-3 py-2.5 text-slate-900 placeholder:text-slate-400 shadow-sm',
                   'border-slate-300 focus:border-vet-500 ring-2 ring-transparent focus:ring-vet-500 outline-none transition',
@@ -172,7 +172,7 @@
                 <svg viewBox="0 0 24 24" class="h-5 w-5 text-slate-400"><path fill="currentColor" d="M12 1a5 5 0 0 1 5 5v3h1a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2v-8a2 2 0 0 1 2-2h1V6a5 5 0 0 1 5-5Zm3 8V6a3 3 0 1 0-6 0v3h6Z"/></svg>
               </span>
               <input
-                id="password" name="password" :type="showPwd ? 'text' : 'password'" type="password" required
+                id="password" name="password" :type="showPwd ? 'text' : 'password'" type="password" required autocomplete="current-password" @if ($correoRecordado) autofocus @endif
                 @class([
                   'block w-full rounded-2xl border bg-white pl-10 pr-11 py-2.5 text-slate-900 placeholder:text-slate-400 shadow-sm',
                   'border-slate-300 focus:border-vet-500 ring-2 ring-transparent focus:ring-vet-500 outline-none transition',
@@ -196,7 +196,7 @@
           <!-- Opciones -->
           <div class="flex items-center justify-between pt-1">
             <label class="inline-flex items-center gap-2 text-sm text-slate-700">
-              <input type="checkbox" name="remember" value="1"
+              <input type="checkbox" name="remember" value="1" @checked($correoRecordado)
                      class="h-4 w-4 rounded border-slate-300 text-vet-600 focus:ring-vet-500" />
               Recuérdame
             </label>

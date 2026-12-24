@@ -178,7 +178,8 @@
 <body>
     <div class="header">
         <h1>HONORARIO VETERINARIO</h1>
-        <p><strong>Clínica Veterinaria</strong></p>
+        <p><strong>{{ $clinica['nombre'] }}</strong></p>
+        <p>{{ \App\Support\Clinica::contacto($clinica) }}</p>
         <p>Honorario #{{ $honorario->id_honorario }}</p>
         <p>Fecha de emisión: {{ date('d/m/Y H:i') }}</p>
     </div>
@@ -395,7 +396,7 @@
     <div class="footer">
         <p>Este documento fue generado automáticamente el {{ date('d/m/Y') }} a las {{ date('H:i') }}</p>
         <p><strong>Nota:</strong> Si los conceptos fueron modificados recientemente, este PDF ya refleja los cambios actuales</p>
-        <p>Clínica Veterinaria - Sistema de Gestión de Honorarios v1.0</p>
+        <p>{{ $clinica['nombre'] }} - Sistema de Gestión de Honorarios v1.0</p>
     </div>
 </body>
 </html>

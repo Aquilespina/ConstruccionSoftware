@@ -1,0 +1,326 @@
+<?php
+
+use App\Models\User;
+use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Route;
+use Illuminate\Support\Facades\Schema;
+
+beforeEach(function () {
+    Schema::create('usuario', function (Blueprint $t) {
+        $t->id('id_usuario');
+        $t->string('correo_electronico')->unique();
+        $t->string('nombre_usuario');
+        $t->string('password');
+        $t->string('tipo_permiso');
+        $t->boolean('estado')->default(true);
+        $t->rememberToken();
+        $t->timestamps();
+    });
+    Schema::create('mascota', function (Blueprint $t) {
+        $t->id('id_mascota');
+        $t->integer('id_propietario')->nullable();
+        $t->string('nombre');
+        $t->string('raza')->nullable();
+        $t->string('especie')->nullable();
+        $t->integer('años')->nullable();
+        $t->decimal('peso')->nullable();
+        $t->string('sexo')->nullable();
+        $t->timestamp('fecha_registro')->useCurrent();
+        $t->tinyInteger('estado')->default(1);
+    });
+    Schema::create('propietario', function (Blueprint $t) {
+        $t->id('id_propietario');
+        $t->string('nombre');
+        $t->string('telefono')->nullable();
+    });
+    Schema::create('receta', function (Blueprint $t) {
+        $t->id('id_receta');
+        $t->integer('id_mascota');
+    });
+    Schema::create('profesional', function (Blueprint $t) {
+        $t->string('rfc')->primary();
+        $t->string('nombre');
+        $t->string('especialidad')->nullable();
+        $t->boolean('activo')->default(true);
+    });
+    Schema::create('cita', function (Blueprint $t) {
+        $t->id('id_cita');
+        $t->integer('id_mascota');
+        $t->string('rfc_profesional');
+        $t->string('tipo_cita')->nullable();
+        $t->string('tipo_servicio')->nullable();
+        $t->decimal('tarifa')->nullable();
+        $t->text('observaciones')->nullable();
+        $t->date('fecha');
+        $t->time('horario');
+        $t->string('estado');
+    });
+    Schema::create('honorario', function (Blueprint $t) {
+        $t->id('id_honorario');
+        $t->integer('id_mascota')->nullable();
+        $t->decimal('saldo_pendiente')->nullable();
+    });
+    Schema::create('pago_honorario', function (Blueprint $t) {
+        $t->id('id_pago');
+        $t->integer('id_honorario')->nullable();
+        $t->decimal('monto');
+        $t->timestamp('fecha_pago');
+    });
+    Schema::create('hospitalizacion', function (Blueprint $t) {
+        $t->id('id_hospitalizacion');
+        $t->integer('id_mascota')->nullable();
+        $t->string('estado');
+    });
+
+    // La misma migración que se ejecuta al desplegar; repetirla no debe fallar
+    $migracion = require database_path('migrations/panel/2026_12_24_000000_create_panel_admin_tables.php');
+    $migracion->up();
+    $migracion->up();
+
+    $this->admin = crearUsuario('admin', 'administrador');
+    $this->recepcion = crearUsuario('recepcion', 'recepcionista');
+});
+
+function crearUsuario(string $nombre, string $rol): User
+{
+    return User::create([
+        'correo_electronico' => "$nombre@example.com",
+        'nombre_usuario' => $nombre,
+        'password' => 'clave-original',
+        'tipo_permiso' => $rol,
+        'estado' => 'activo',
+    ]);
+}
+
+function datosUsuario(array $cambios = []): array
+{
+    return $cambios + [
+        'correo_electronico' => 'recepcion@example.com',
+        'nombre_usuario' => 'recepcion',
+        'tipo_permiso' => 'recepcionista',
+        'estado' => 'activo',
+    ];
+}
+
+test('el administrador crea usuarios que pueden iniciar sesión', function () {
+    $this->actingAs($this->admin)->postJson('/usuarios', datosUsuario([
+        'correo_electronico' => 'nuevo@example.com',
+        'nombre_usuario' => 'nuevo',
+        'password' => 'clave-nueva',
+        'password_confirmation' => 'clave-nueva',
+    ]))->assertCreated()->assertJsonMissingPath('usuario.password');
+
+    $nuevo = User::firstWhere('correo_electronico', 'nuevo@example.com');
+    expect($nuevo->created_at)->not->toBeNull()
+        ->and(Hash::check('clave-nueva', $nuevo->password))->toBeTrue();
+});
+
+test('editar sin contraseña conserva la actual y con contraseña la cambia', function () {
+    $url = "/usuarios/{$this->recepcion->id_usuario}";
+
+    // El formulario envía los campos vacíos y su propio correo
+    $this->actingAs($this->admin)->postJson($url, datosUsuario([
+        '_method' => 'PUT', 'nombre_usuario' => 'Recepción', 'password' => '', 'password_confirmation' => '',
+    ]))->assertOk();
+    $usuario = $this->recepcion->fresh();
+    expect($usuario->nombre_usuario)->toBe('Recepción')
+        ->and(Hash::check('clave-original', $usuario->password))->toBeTrue();
+
+    $this->putJson($url, datosUsuario(['password' => 'otra-clave', 'password_confirmation' => 'distinta']))
+        ->assertJsonValidationErrors('password');
+    $this->putJson($url, datosUsuario(['password' => 'otra-clave', 'password_confirmation' => 'otra-clave']))->assertOk();
+    expect(Hash::check('otra-clave', $usuario->fresh()->password))->toBeTrue();
+});
+
+test('no se puede repetir el correo de otro usuario', function () {
+    $this->actingAs($this->admin)
+        ->putJson("/usuarios/{$this->recepcion->id_usuario}", datosUsuario(['correo_electronico' => 'admin@example.com']))
+        ->assertJsonValidationErrors('correo_electronico');
+});
+
+test('un usuario desactivado pierde el acceso y puede reactivarse', function () {
+    $url = "/usuarios/{$this->recepcion->id_usuario}/estado";
+    $this->actingAs($this->admin)->patchJson($url, ['estado' => 'inactivo'])->assertOk();
+    expect(User::count())->toBe(2);
+
+    $this->actingAs($this->recepcion->fresh())->get('/recepcion')->assertRedirect(route('login'));
+    $this->actingAs($this->recepcion->fresh())->getJson('/api/citas')->assertUnauthorized();
+    $this->post('/login', ['correo_electronico' => 'recepcion@example.com', 'password' => 'clave-original'])
+        ->assertSessionHasErrors('correo_electronico');
+
+    $this->actingAs($this->admin)->patchJson($url, ['estado' => 'activo'])->assertOk();
+    $this->actingAs($this->recepcion->fresh())->get('/recepcion')->assertOk();
+});
+
+test('quien administra no puede quitarse su propio acceso', function () {
+    $url = "/usuarios/{$this->admin->id_usuario}";
+    $propios = ['correo_electronico' => 'admin@example.com', 'nombre_usuario' => 'admin'];
+
+    $this->actingAs($this->admin)->patchJson("$url/estado", ['estado' => 'inactivo'])->assertUnprocessable();
+    $this->putJson($url, datosUsuario($propios))->assertUnprocessable();
+    $this->putJson($url, datosUsuario($propios + ['tipo_permiso' => 'administrador']))->assertOk();
+});
+
+test('el administrador entra a todas las pantallas de recepción', function () {
+    $this->actingAs($this->admin)->get('/recepcion')->assertOk()->assertSee('Panel de administración');
+    $this->actingAs($this->recepcion)->get('/recepcion')->assertOk()->assertDontSee('Panel de administración');
+
+    $rutas = collect(Route::getRoutes())->filter(fn ($r) => str_starts_with($r->uri(), 'recepcion'));
+    expect($rutas)->not->toBeEmpty();
+    foreach ($rutas as $ruta) {
+        expect($ruta->gatherMiddleware())->toContain('role:recepcionista,administrador');
+    }
+});
+
+test('recepción no entra al panel ni gestiona usuarios', function () {
+    $this->actingAs($this->recepcion)->get('/admin')->assertForbidden();
+    $this->getJson('/usuarios')->assertForbidden();
+    $this->patchJson("/usuarios/{$this->admin->id_usuario}/estado", ['estado' => 'inactivo'])->assertForbidden();
+});
+
+test('Inicio muestra cifras reales con la hora de la clínica', function () {
+    // En UTC ya es 1 de abril; en la clínica siguen a 31 de marzo
+    $this->travelTo(Carbon\Carbon::parse('2026-04-01 04:00:00', 'UTC'));
+
+    DB::table('mascota')->insert([
+        ['id_mascota' => 1, 'nombre' => 'Firulais', 'estado' => 1],
+        ['id_mascota' => 2, 'nombre' => 'Michi', 'estado' => 0],
+    ]);
+    DB::table('profesional')->insert(['rfc' => 'RFC1', 'nombre' => 'Dra. Prueba', 'activo' => 1]);
+    $cita = ['id_mascota' => 1, 'rfc_profesional' => 'RFC1', 'tipo_cita' => 'Consulta', 'horario' => '23:00:00'];
+    DB::table('cita')->insert([
+        $cita + ['fecha' => '2026-03-31', 'estado' => 'Programada'],
+        $cita + ['fecha' => '2026-03-10', 'estado' => 'Programada'],
+        $cita + ['fecha' => '2026-03-11', 'estado' => 'Cancelada'],
+        $cita + ['fecha' => '2026-04-02', 'estado' => 'Programada'],
+    ]);
+    DB::table('pago_honorario')->insert([
+        ['monto' => 1000.50, 'fecha_pago' => '2026-03-31 21:00:00'],
+        ['monto' => 200, 'fecha_pago' => '2026-02-28 23:00:00'],
+    ]);
+    DB::table('honorario')->insert([['saldo_pendiente' => 350], ['saldo_pendiente' => 0]]);
+    DB::table('hospitalizacion')->insert([['estado' => 'Internado'], ['estado' => 'Alta']]);
+
+    $this->actingAs($this->admin)->get('/admin')->assertOk()
+        ->assertViewHas('totales', ['usuarios' => 2, 'mascotas' => 1, 'profesionales' => 1, 'ingresos' => 1000.5, 'citas' => 2])
+        ->assertViewHas('alertas', ['honorarios' => 1, 'saldo' => 350.0, 'citasAtrasadas' => 1, 'hospitalizados' => 1, 'stockBajo' => 0])
+        ->assertSee('$1,000.50')->assertSee('Firulais')->assertSee('02/04/2026')
+        ->assertDontSee('maria.rodriguez@email.com');
+});
+
+test('el administrador ve quién registró cada mascota', function () {
+    DB::table('propietario')->insert(['id_propietario' => 1, 'nombre' => 'Dueño Prueba']);
+    DB::table('mascota')->insert(['id_propietario' => 1, 'nombre' => 'Antigua']);
+
+    $this->actingAs($this->recepcion)->postJson('/api/mascotas', [
+        'nombre' => 'Rocky', 'especie' => 'perro', 'raza' => 'Labrador', 'estado' => 'activo', 'id_propietario' => 1,
+        'registrado_por' => $this->admin->id_usuario, // no se puede suplantar a otra persona
+    ])->assertCreated();
+    $this->getJson('/admin/mascotas')->assertForbidden();
+
+    $this->actingAs($this->admin)->getJson('/admin/mascotas')->assertOk()->assertJsonCount(2)
+        ->assertJsonPath('0.nombre', 'Rocky')->assertJsonPath('0.registrado_por', 'recepcion')
+        ->assertJsonPath('0.propietario', 'Dueño Prueba')->assertJsonPath('1.registrado_por', null);
+});
+
+test('no se elimina una mascota con historial', function () {
+    DB::table('mascota')->insert([['id_mascota' => 1, 'nombre' => 'Con historial'], ['id_mascota' => 2, 'nombre' => 'Sin historial']]);
+    DB::table('receta')->insert(['id_mascota' => 1]);
+
+    $this->actingAs($this->recepcion)->deleteJson('/api/mascotas/1')->assertConflict();
+    $this->deleteJson('/api/mascotas/2')->assertOk();
+    expect(DB::table('mascota')->pluck('id_mascota')->all())->toBe([1]);
+});
+
+test('Finanzas une los pagos de honorarios con los movimientos registrados', function () {
+    $this->travelTo('2026-05-15 12:00:00');
+    DB::table('pago_honorario')->insert(['id_honorario' => 7, 'monto' => 500, 'fecha_pago' => '2026-05-10 10:00:00']);
+    $gasto = ['tipo' => 'gasto', 'fecha' => '2026-05-12', 'concepto' => 'Vacunas', 'categoria' => 'Medicamentos', 'monto' => 120.5];
+
+    $this->actingAs($this->admin)->postJson('/admin/finanzas', $gasto)->assertCreated();
+    $this->postJson('/admin/finanzas', ['fecha' => '2026-05-16'] + $gasto)->assertJsonValidationErrors('fecha');
+    $this->postJson('/admin/finanzas', ['monto' => -5] + $gasto)->assertJsonValidationErrors('monto');
+
+    $id = $this->getJson('/admin/finanzas?mes=2026-05')->assertOk()->assertJsonCount(2, 'movimientos')
+        ->assertJsonPath('totales', ['ingresos' => 500, 'gastos' => 120.5, 'balance' => 379.5])
+        ->assertJsonPath('movimientos.0.registrado_por', 'admin')->json('movimientos.0.id');
+    $this->getJson('/admin/finanzas?mes=2026-04')->assertJsonCount(0, 'movimientos');
+    $this->deleteJson("/admin/finanzas/$id")->assertOk();
+    $this->getJson('/admin/finanzas?mes=2026-05')->assertJsonCount(1, 'movimientos');
+});
+
+test('el inventario registra productos y su stock nunca queda negativo', function () {
+    $producto = ['nombre' => 'Vacuna triple', 'categoria' => 'Vacunas', 'stock' => 10, 'stock_minimo' => 3, 'precio' => 35];
+    $this->actingAs($this->admin)->postJson('/admin/inventario', $producto)->assertCreated();
+    $this->postJson('/admin/inventario', $producto)->assertJsonValidationErrors('nombre');
+    $id = $this->getJson('/admin/inventario')->assertJsonCount(1)->json('0.id_producto');
+
+    $this->patchJson("/admin/inventario/$id/stock", ['cantidad' => -11])->assertJsonValidationErrors('cantidad');
+    $this->patchJson("/admin/inventario/$id/stock", ['cantidad' => -7])->assertOk();
+    $this->putJson("/admin/inventario/$id", ['precio' => 40, 'stock' => 999] + $producto)->assertOk();
+    $this->getJson('/admin/inventario')->assertJsonPath('0.stock', 3)->assertJsonPath('0.precio', 40);
+    $this->get('/admin')->assertSee('Productos con stock bajo: 1');
+
+    $this->patchJson("/admin/inventario/$id/estado", ['estado' => 'inactivo'])->assertOk();
+    $this->get('/admin')->assertDontSee('Productos con stock bajo');
+});
+
+test('la configuración cambia el nombre y limita el horario de citas', function () {
+    $this->withoutVite()->travelTo('2026-05-11 09:00:00'); // lunes
+    DB::table('mascota')->insert(['id_mascota' => 1, 'nombre' => 'Rocky']);
+    DB::table('profesional')->insert(['rfc' => 'RFC1', 'nombre' => 'Dra. Prueba']);
+    $cita = ['id_mascota' => 1, 'rfc_profesional' => 'RFC1', 'tipo_cita' => 'Consulta', 'fecha' => '2026-05-12', 'horario' => '10:00', 'estado' => 'Programada'];
+
+    // Sin configurar no hay restricciones
+    $this->actingAs($this->admin)->postJson('/api/citas', ['fecha' => '2026-05-17', 'horario' => '23:00'] + $cita)->assertCreated();
+
+    $config = ['nombre' => 'Patitas Felices', 'hora_apertura' => '09:00', 'hora_cierre' => '18:00', 'duracion_cita' => 30, 'dias_trabajo' => [1, 2, 3, 4, 5]];
+    $this->putJson('/admin/configuracion', ['hora_cierre' => '08:00'] + $config)->assertJsonValidationErrors('hora_cierre');
+    $this->putJson('/admin/configuracion', $config)->assertOk();
+
+    $this->postJson('/api/citas', $cita)->assertCreated();
+    $this->postJson('/api/citas', ['horario' => '10:20'] + $cita)->assertUnprocessable(); // se solapa
+    $this->postJson('/api/citas', ['horario' => '10:30'] + $cita)->assertCreated();
+    $this->postJson('/api/citas', ['horario' => '18:00'] + $cita)->assertUnprocessable();
+    $this->postJson('/api/citas', ['fecha' => '2026-05-16'] + $cita)->assertUnprocessable(); // sábado
+    $this->postJson('/api/citas', ['fecha' => '2026-05-16', 'tipo_cita' => 'Urgencia'] + $cita)->assertCreated();
+
+    $this->get('/recepcion')->assertSee('Patitas Felices');
+    auth()->logout();
+    $this->get('/login')->assertSee('Patitas Felices');
+});
+
+test('todos los reportes se descargan en Excel', function (string $reporte) {
+    DB::table('mascota')->insert(['id_mascota' => 1, 'nombre' => 'Rocky & Co', 'registrado_por' => $this->recepcion->id_usuario]);
+    DB::table('profesional')->insert(['rfc' => 'RFC1', 'nombre' => 'Dra. Prueba']);
+    DB::table('cita')->insert(['id_mascota' => 1, 'rfc_profesional' => 'RFC1', 'tipo_cita' => 'Cirugía', 'tarifa' => 750.5, 'fecha' => '2026-05-10', 'horario' => '10:00:00', 'estado' => 'Completada']);
+    DB::table('pago_honorario')->insert(['id_honorario' => 1, 'monto' => 750.5, 'fecha_pago' => '2026-05-10 10:00:00']);
+    DB::table('producto')->insert(['nombre' => 'Vacuna', 'categoria' => 'Vacunas', 'stock' => 5, 'precio' => 10]);
+
+    $url = "/admin/reportes/$reporte?desde=2026-05-01&hasta=2026-05-31";
+    $archivo = $this->actingAs($this->admin)->get($url)->assertOk()->assertDownload()->baseResponse->getFile()->getPathname();
+    $zip = new ZipArchive;
+    $zip->open($archivo);
+    $hoja = simplexml_load_string($zip->getFromName('xl/worksheets/sheet1.xml'));
+    $zip->close();
+    expect(count($hoja->sheetData->row))->toBeGreaterThan(1);
+
+    $this->getJson("/admin/reportes/$reporte?desde=2026-05-31&hasta=2026-05-01")->assertJsonValidationErrors('hasta');
+    $this->actingAs($this->recepcion)->get($url)->assertForbidden();
+})->with(['consultas', 'procedimientos', 'financiero', 'medicos', 'inventario', 'usuarios', 'mascotas'])
+    ->skip(! class_exists(ZipArchive::class), 'Falta la extensión zip');
+
+test('el buscador encuentra citas', function () {
+    DB::table('propietario')->insert(['id_propietario' => 1, 'nombre' => 'Dueño']);
+    DB::table('mascota')->insert(['id_mascota' => 1, 'id_propietario' => 1, 'nombre' => 'Rocky']);
+    DB::table('cita')->insert(['id_mascota' => 1, 'rfc_profesional' => 'R', 'tipo_cita' => 'Consulta', 'fecha' => '2026-05-10', 'horario' => '10:00:00', 'estado' => 'Programada']);
+
+    $modulos = $this->actingAs($this->admin)->getJson('/recepcion/buscar?q=Rocky')->assertOk()->json('grupos.*.modulo');
+    expect($modulos)->toContain('Mascotas', 'Citas');
+});
+
+test('abrir /logout directamente lleva al login', function () {
+    $this->get('/logout')->assertRedirect('/login');
+});

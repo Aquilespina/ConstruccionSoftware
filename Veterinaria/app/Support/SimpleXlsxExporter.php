@@ -110,6 +110,11 @@ class SimpleXlsxExporter
 
             foreach ($row as $columnIndex => $value) {
                 $cellReference = self::columnaExcel($columnIndex) . $numeroFila;
+                if (is_int($value) || is_float($value)) {
+                    $xml .= '<c r="' . $cellReference . '"><v>' . $value . '</v></c>';
+                    continue;
+                }
+
                 $xml .= '<c r="' . $cellReference . '" t="inlineStr"><is><t xml:space="preserve">'
                     . self::escaparXml((string) $value)
                     . '</t></is></c>';
