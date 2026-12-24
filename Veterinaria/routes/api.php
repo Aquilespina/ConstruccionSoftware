@@ -2,7 +2,8 @@
 use Illuminate\Support\Facades\Route;
 use App\Http\Controllers\Recepcion\DashboardController;
 
-Route::group([], function () {
+// 'web' aporta la sesión y la protección CSRF; 'auth' exige haber iniciado sesión.
+Route::middleware(['web', 'auth'])->group(function () {
     // Grupo API para mascotas
     Route::prefix('mascotas')->name('api.mascotas.')->group(function () {
         require __DIR__.'/mascotas/index.php';
@@ -18,7 +19,7 @@ Route::group([], function () {
         require __DIR__.'/citas/index.php';
     });
 
-    Route::prefix('usuarios')->name('api.usuarios.')->group(function () {
+    Route::prefix('usuarios')->middleware('role:administrador')->name('api.usuarios.')->group(function () {
         require __DIR__.'/usuarios/index.php';
     });
 
