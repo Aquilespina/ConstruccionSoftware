@@ -3,9 +3,13 @@
 namespace App\Http\Controllers\Usuario;
 
 use App\Http\Controllers\Controller;
+use App\Mail\EnlaceContrasena;
 use App\Models\User;
+use App\Support\Correo;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Mail;
+use Illuminate\Support\Facades\Password;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
@@ -31,6 +35,9 @@ class UsuarioController extends Controller
         $datos = $this->validar($request);
         $this->protegerAdministradores($datos['estado'], $datos['tipo_permiso']);
 
+        // Sin contraseña nadie puede entrar hasta que la persona cree la suya con un enlace
+        $datos['password'] = $datos['password'] ?? Str::random(60);
+
         $usuario = new User($datos);
         $usuario->created_at = now();
         $usuario->save();
@@ -52,6 +59,11 @@ class UsuarioController extends Controller
         // Sin contraseña nueva se conserva la actual
         if (empty($datos['password'])) {
             unset($datos['password']);
+        }
+
+        // Los enlaces pendientes dejan de servir si cambia el correo o la contraseña
+        if (isset($datos['password']) || $datos['correo_electronico'] !== $usuario->correo_electronico) {
+            Password::deleteToken($usuario);
         }
 
         $usuario->fill($datos);
@@ -89,6 +101,40 @@ class UsuarioController extends Controller
         ]);
     }
 
+    /**
+     * Genera un enlace para que la persona elija su contraseña. La actual sigue valiendo hasta que lo use.
+     */
+    public function enlaceContrasena(Request $request, string $id_usuario)
+    {
+        $usuario = User::findOrFail($id_usuario);
+        $enviar = $request->boolean('enviar');
+
+        if ($usuario->estado !== 'activo') {
+            throw ValidationException::withMessages(['estado' => 'Activa la cuenta antes de crear el enlace.']);
+        }
+        if ($enviar && ! Correo::configurado()) {
+            throw ValidationException::withMessages(['enviar' => 'El envío por correo no está configurado. Copia el enlace.']);
+        }
+
+        $enlace = Correo::enlaceContrasena($usuario);
+
+        if ($enviar) {
+            try {
+                Mail::to($usuario->correo_electronico)->send(new EnlaceContrasena($usuario, $enlace));
+
+                return response()->json(['message' => "Enlace enviado a {$usuario->correo_electronico}", 'enviado' => true]);
+            } catch (\Throwable $error) {
+                report($error);
+            }
+        }
+
+        return response()->json([
+            'message' => $enviar ? 'No se pudo enviar el correo. Copia el enlace y compártelo tú.' : 'Enlace creado',
+            'enviado' => false,
+            'enlace' => $enlace,
+        ]);
+    }
+
     private function validar(Request $request, ?User $usuario = null): array
     {
         $unico = fn (string $columna) => Rule::unique('usuario', $columna)->ignore($usuario?->id_usuario, 'id_usuario');
@@ -96,7 +142,7 @@ class UsuarioController extends Controller
         return $request->validate([
             'correo_electronico' => ['required', 'email', 'max:100', $unico('correo_electronico')],
             'nombre_usuario' => ['required', 'string', 'max:100', $unico('nombre_usuario')],
-            'password' => [$usuario ? 'nullable' : 'required', 'string', 'min:8', 'confirmed'],
+            'password' => ['nullable', 'required_with:password_confirmation', 'string', 'min:8', 'confirmed'],
             'tipo_permiso' => ['required', 'in:administrador,medico,recepcionista'],
             'estado' => ['required', 'in:activo,inactivo'],
         ], [
@@ -104,6 +150,7 @@ class UsuarioController extends Controller
             'email' => 'El correo electrónico no es válido.',
             'unique' => 'Ya existe un usuario con ese :attribute.',
             'max' => 'El campo :attribute admite como máximo :max caracteres.',
+            'password.required_with' => 'Escribe la contraseña en los dos campos.',
             'password.min' => 'La contraseña debe tener al menos :min caracteres.',
             'password.confirmed' => 'Las contraseñas no coinciden.',
         ], [

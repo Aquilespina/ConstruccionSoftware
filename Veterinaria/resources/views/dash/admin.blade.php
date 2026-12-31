@@ -125,6 +125,7 @@
     
     <!-- Tabla de usuarios -->
     @include('usuarios.index')
+    @include('usuarios.enlace')
 </section>
 
 @include('admin.mascotas')

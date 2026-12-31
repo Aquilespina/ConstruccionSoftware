@@ -120,9 +120,11 @@ beforeEach(function () {
     });
 
     // La misma migración que se ejecuta al desplegar; repetirla no debe fallar
-    $migracion = require database_path('migrations/panel/2026_12_24_000000_create_panel_admin_tables.php');
-    $migracion->up();
-    $migracion->up();
+    foreach (glob(database_path('migrations/panel/*.php')) as $archivo) {
+        $migracion = require $archivo;
+        $migracion->up();
+        $migracion->up();
+    }
 
     $this->admin = crearUsuario('admin', 'administrador');
     $this->recepcion = crearUsuario('recepcion', 'recepcionista');
