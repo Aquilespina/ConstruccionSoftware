@@ -360,9 +360,10 @@ textarea.form-control { min-height: 84px; resize: vertical; }
 .aviso-error { border-color: var(--rojo); color: var(--rojo-texto); }
 .aviso-warning { border-color: var(--warning); color: var(--ambar-texto); }
 .dialogo-confirmar { margin: auto; width: min(420px, calc(100vw - 2rem)); padding: 1.5rem; border: 0; border-radius: 16px; box-shadow: 0 20px 50px rgb(0 0 0 / .3); }
+.dialogo-confirmar.dialogo-ancho { width: min(520px, calc(100vw - 2rem)); }
 .dialogo-confirmar::backdrop { background: rgb(26 27 34 / .5); }
 .dialogo-confirmar p { margin: 0 0 1.25rem; line-height: 1.5; }
-.dialogo-confirmar div { display: flex; justify-content: flex-end; gap: .75rem; }
+.dialogo-confirmar div { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: .75rem; }
 .resumen-errores { margin-bottom: 1rem; padding: .75rem 1rem; border: 1px solid var(--rojo); border-radius: 8px; background: var(--rojo-suave); color: var(--rojo-texto); font-size: .875rem; }
 /* Aviso fijo dentro de un formulario; los demás son flotantes (window.avisar) */
 .alert { padding: .75rem 1rem; border: 1px solid #FDE68A; border-radius: 8px; background: #FFFBEB; color: var(--ambar-texto); font-size: .875rem; }

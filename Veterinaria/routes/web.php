@@ -2,6 +2,7 @@
 
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Facades\DB;
+use App\Http\Controllers\Auth\ContrasenaController;
 use App\Http\Controllers\Auth\LoginController;
 Route::get('/', function () {
     return redirect()->route('login');
@@ -13,6 +14,16 @@ Route::post('/login', [LoginController::class, 'login'])->name('login.post');
 Route::post('/logout', [LoginController::class, 'logout'])->name('logout');
 // Recargar o abrir /logout a mano no debe mostrar un error
 Route::get('/logout', fn () => redirect()->route('login'));
+
+// Crear o recuperar la contraseña con un enlace
+Route::prefix('contrasena')->group(function () {
+    Route::get('/olvidada', [ContrasenaController::class, 'olvidada'])->name('password.request');
+    Route::get('/restablecer/{token}', [ContrasenaController::class, 'formulario'])->name('password.reset');
+    Route::middleware('throttle:contrasena')->group(function () {
+        Route::post('/olvidada', [ContrasenaController::class, 'enviar'])->name('password.email');
+        Route::post('/restablecer', [ContrasenaController::class, 'guardar'])->name('password.update');
+    });
+});
 
 // Healthcheck simple (no toca la base de datos)
 Route::get('/health', function () {

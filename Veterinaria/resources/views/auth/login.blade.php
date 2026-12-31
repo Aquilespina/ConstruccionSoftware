@@ -118,6 +118,12 @@
           <p class="text-slate-600 mt-1">Inicia sesión para continuar</p>
         </header>
 
+        @if (session('status'))
+          <div class="mb-5 rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-800" role="status">
+            {{ session('status') }}
+          </div>
+        @endif
+
         {{-- Error global --}}
         @if ($errors->any())
           <div class="mb-5 rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-800" role="alert">
@@ -190,7 +196,7 @@
                      class="h-4 w-4 rounded border-slate-300 text-vet-600 focus:ring-vet-500" />
               Recuérdame
             </label>
-            @if (Route::has('password.request'))
+            @if (\App\Support\Correo::configurado())
               <a href="{{ route('password.request') }}"
                  class="text-sm font-semibold text-vet-50 bg-vet-600/80 hover:bg-vet-700 text-white px-3 py-1.5 rounded-lg shadow-sm focus:outline-none focus-visible:ring-2 focus-visible:ring-vet-500">
                 ¿Olvidaste tu contraseña?

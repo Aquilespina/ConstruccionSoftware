@@ -15,12 +15,12 @@
     
     <div class="form-row">
         <div class="form-group">
-            <label for="password" id="passwordLabel">Contraseña *</label>
-            <input type="password" id="password" name="password" class="form-control" minlength="8" autocomplete="new-password" required>
+            <label for="password" id="passwordLabel">Contraseña (vacía: la crea la persona con un enlace)</label>
+            <input type="password" id="password" name="password" class="form-control" minlength="8" autocomplete="new-password">
         </div>
         <div class="form-group">
-            <label for="password_confirmation" id="passwordConfirmationLabel">Confirmar Contraseña *</label>
-            <input type="password" id="password_confirmation" name="password_confirmation" class="form-control" minlength="8" autocomplete="new-password" required>
+            <label for="password_confirmation" id="passwordConfirmationLabel">Confirmar contraseña</label>
+            <input type="password" id="password_confirmation" name="password_confirmation" class="form-control" minlength="8" autocomplete="new-password">
         </div>
     </div>
     

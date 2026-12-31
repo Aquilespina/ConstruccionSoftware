@@ -63,6 +63,12 @@ class User extends Authenticatable
         ];
     }
 
+    // La columna del correo no se llama «email»
+    public function getEmailForPasswordReset(): string
+    {
+        return $this->correo_electronico;
+    }
+
         // Accessor para estado como string
     public function getEstadoAttribute($value)
     {

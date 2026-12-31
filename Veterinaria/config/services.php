@@ -28,6 +28,12 @@ return [
         'region' => env('AWS_DEFAULT_REGION', 'us-east-1'),
     ],
 
+    // Envío de correos desde Gmail por HTTPS (App\Mail\AppsScriptTransport)
+    'apps_script' => [
+        'url' => env('APPS_SCRIPT_URL'),
+        'clave' => env('APPS_SCRIPT_CLAVE'),
+    ],
+
     'slack' => [
         'notifications' => [
             'bot_user_oauth_token' => env('SLACK_BOT_USER_OAUTH_TOKEN'),
