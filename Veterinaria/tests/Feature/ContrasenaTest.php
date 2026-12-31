@@ -9,6 +9,8 @@ use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Schema;
 
 beforeEach(function () {
+    $this->withoutVite();
+
     Schema::create('usuario', function (Blueprint $t) {
         $t->id('id_usuario');
         $t->string('correo_electronico')->unique();
